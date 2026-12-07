@@ -2,6 +2,7 @@ package com.seatwise.booking;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.seatwise.catalog.Event;
 import com.seatwise.catalog.SeatStatus;
@@ -125,7 +126,7 @@ class TestDesignExecutionTest {
     }
 
     @Test
-    void bbBva08PayingAfterTheHoldExpiredIsRejected() {
+    void bbBva08PayingAfterTheHoldExpiredIsRejectedBeforeAnyCharge() {
         InMemoryHarness app = InMemoryHarness.create();
         Event event = app.publishedConcert();
         Booking held = app.checkout.hold(event.id(), CUSTOMER, seats(1));
@@ -133,6 +134,7 @@ class TestDesignExecutionTest {
         assertThrows(RuntimeException.class,
                 () -> app.checkout.payAndConfirm(held.id(), PaymentMethod.CARD, "4242424242424242"));
         assertEquals(BookingStatus.HELD, app.bookings.getById(held.id()).status());
+        assertTrue(app.payments.historyOf(held.id()).isEmpty(), "no money may be taken for an expired hold");
     }
 
     // ---- Black-box, SW-FR-03 payment: equivalence partitions --------------------------------------
