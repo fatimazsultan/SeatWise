@@ -60,6 +60,18 @@ CREATE TABLE IF NOT EXISTS booking_seats (
     PRIMARY KEY (booking_id, seat_id)
 );
 
+-- Database-level guard (CAPA-E / D10): a seat may belong to only one active booking at a time.
+CREATE TRIGGER IF NOT EXISTS trg_booking_seats_one_active_booking
+BEFORE INSERT ON booking_seats
+FOR EACH ROW
+WHEN EXISTS (
+    SELECT 1 FROM booking_seats bs JOIN bookings b ON b.id = bs.booking_id
+    WHERE bs.seat_id = NEW.seat_id AND bs.booking_id <> NEW.booking_id
+      AND b.status IN ('PENDING','HELD','CONFIRMED'))
+BEGIN
+    SELECT RAISE(ABORT, 'seat already belongs to an active booking');
+END;
+
 CREATE TABLE IF NOT EXISTS payments (
     id             TEXT PRIMARY KEY,
     booking_id     TEXT NOT NULL REFERENCES bookings(id),

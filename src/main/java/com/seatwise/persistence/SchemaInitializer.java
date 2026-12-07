@@ -50,10 +50,19 @@ public final class SchemaInitializer {
         if (trimmed.isEmpty() || trimmed.startsWith("--")) {
             return;
         }
-        current.append(trimmed).append('\n');
-        if (trimmed.endsWith(";")) {
+        current.append(trimmed).append('
+');
+        if (isStatementEnd(current, trimmed)) {
             statements.add(current.toString().strip());
             current.setLength(0);
         }
+    }
+
+    /** A trigger body contains semicolons, so a trigger only ends at its closing END; line. */
+    private static boolean isStatementEnd(StringBuilder current, String trimmed) {
+        if (current.toString().stripLeading().toUpperCase().startsWith("CREATE TRIGGER")) {
+            return trimmed.equalsIgnoreCase("END;");
+        }
+        return trimmed.endsWith(";");
     }
 }
