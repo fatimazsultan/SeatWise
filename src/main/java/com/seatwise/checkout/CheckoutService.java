@@ -2,6 +2,7 @@ package com.seatwise.checkout;
 
 import com.seatwise.booking.Booking;
 import com.seatwise.booking.BookingService;
+import com.seatwise.booking.BookingStatus;
 import com.seatwise.booking.Customer;
 import com.seatwise.booking.event.BookingEvent;
 import com.seatwise.booking.event.BookingEventPublisher;
@@ -59,6 +60,9 @@ public class CheckoutService {
         Guard.notNull(method, "method");
         Guard.notBlank(instrumentRef, "instrumentRef");
         Booking booking = bookings.getById(bookingId);
+        Guard.that(booking.status() == BookingStatus.HELD && !booking.isHoldExpired(clock.instant()),
+                "Booking " + bookingId + " is not an active hold (status " + booking.status()
+                        + "); no payment was taken");
         try {
             Payment payment = payments.charge(booking, booking.totalAmount(), method, instrumentRef);
             return bookings.confirm(bookingId, payment.id());
