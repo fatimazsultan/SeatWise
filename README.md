@@ -100,6 +100,6 @@ See `docs/DEMO_SCRIPT.md` for the order to present the work, and `docs/M1`, `doc
 
 **Team:** Chaudhry Ahmed Ali Khan (2023167), Fatima Sultan (2023206, Team Lead), Abdul Hakeem (2023007).
 
-**Milestone 3 documents:** `docs/M3/SE423_M3_Final.docx`, `docs/M3/SE431_M3_Final_SQA.docx`, `docs/M3/AI_Usage_Log_M3.docx`, with supporting notes in `docs/M3/GQM_FINAL.md` and `docs/M3/STATIC_ANALYSIS_M3.md`. Measurements are produced by `python scripts/collect_metrics.py` after `mvn clean verify`. The final submission commit is tagged `m3-final` once the team lead creates it.
+**Milestone 3 documents:** the final SE423 report, SE431 SQA document and AI usage log are submitted as PDFs on Microsoft Teams together with this repository link. Supporting notes are in `docs/M3/` (`SE423_Final.md`, `SE431_Final_SQA.md`, `GQM_FINAL.md`, `STATIC_ANALYSIS_M3.md`), and `scripts/collect_metrics.py` reproduces the measurements after `mvn clean verify`. The final project state is tagged `m3-final`.
 
 **Milestone 2 uploads:** `docs/M2/SE423_M2_Construction.docx`, `docs/M2/SE431_M2_Inspection_Tests_SCM.docx`, `docs/M2/AI_Usage_Log.docx`, plus hosted repo link. Fill the external Fagan inspector name before SE431 upload.
