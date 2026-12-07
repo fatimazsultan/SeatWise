@@ -50,8 +50,7 @@ public final class SchemaInitializer {
         if (trimmed.isEmpty() || trimmed.startsWith("--")) {
             return;
         }
-        current.append(trimmed).append('
-');
+        current.append(trimmed).append('\n');
         if (isStatementEnd(current, trimmed)) {
             statements.add(current.toString().strip());
             current.setLength(0);
