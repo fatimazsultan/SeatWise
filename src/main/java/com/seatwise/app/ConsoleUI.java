@@ -9,6 +9,7 @@ import com.seatwise.common.SeatWiseException;
 import com.seatwise.payment.PaymentMethod;
 import java.io.InputStream;
 import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -25,7 +26,7 @@ public final class ConsoleUI {
 
     public ConsoleUI(SeatWiseApp app, InputStream input, PrintStream out) {
         this.app = app;
-        this.in = new Scanner(input);
+        this.in = new Scanner(input, StandardCharsets.UTF_8);
         this.out = out;
         actions.put("1", this::listEvents);
         actions.put("2", this::showSeatMap);
