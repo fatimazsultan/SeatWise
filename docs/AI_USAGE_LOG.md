@@ -9,3 +9,4 @@ Required with every milestone. Assessment is based on whether the team understan
 | 2026-11-10 | Cursor | Milestone 2 construction + SQA package | Produce M2 SE423 construction report and SE431 inspection/test/SCM docs | M2 evidence tables tied to real tests and demo | Real roster filled; external inspector left blank for paired team | `mvn clean verify` (15/15, ~89.7% coverage); `--demo` shows CONFIRMED, PAYMENT FAILED, EXPIRED, `RACE winners=1` |
 
 **Team rule:** Any member who cannot explain a section they claim ownership of may lose the individual portion of that mark, regardless of team score.
+| 2026-12-06 | Cursor | Milestone 3 package | Final SE423/SE431 Word reports + AI log | Numbers from real `mvn clean verify` on hosted main (31 tests, ≈89.9% coverage) | Rebuild before viva; open Surefire/JaCoCo/Actions |
