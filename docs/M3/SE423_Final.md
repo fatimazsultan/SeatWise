@@ -3,7 +3,7 @@
 **SeatWise** | Team Lead: Fatima Sultan (2023206)  
 Repo: https://github.com/fatimazsultan/SeatWise
 
-Evidence build: `mvn clean verify` → BUILD SUCCESS; **31 tests**, 0 failures; JaCoCo ≈ **89.9%**; Checkstyle 0; demo shows CONFIRMED / PAYMENT FAILED / EXPIRED / `RACE winners=1`.
+Evidence build: `mvn clean verify` → BUILD SUCCESS; **51 tests**, 0 failures; JaCoCo ≈ **90.3%**; Checkstyle 0; demo shows CONFIRMED / PAYMENT FAILED / EXPIRED / `RACE winners=1`.
 
 ## Completeness
 
@@ -16,15 +16,17 @@ All planned modules are integrated and reachable from `java -jar target/seatwise
 | Concurrency | `--demo` prints `RACE winners=1` |
 | Defensive exceptions | Console prints `[CODE] message` |
 | Database | `schema.sql` + `data/seatwise.db` after a normal run |
-| Tests and 60% | 31 tests; ≈89.9% lines; gate in `pom.xml` |
+| Tests and 60% | 51 tests; ≈90.3% lines; gate in `pom.xml` |
 | CI | `.github/workflows/ci.yml` on JDK 17/21 + jar demo |
 | Hosted Git | https://github.com/fatimazsultan/SeatWise |
 
-## Three refactors
+## Problems corrected in M3 (with commit history)
 
-1. **Primitive obsession on money** → `Money` / `BigDecimal` scale 2  
-2. **Status switch spread through service** → `BookingState` hierarchy  
-3. **Booking calling notifications** → Observer (`BookingEvent` / `NotificationService`)
+Money as `BigDecimal`, the `BookingState` hierarchy and the Observer between booking and notifications were design decisions from the first commits, not refactors.
+
+1. **Untyped exception across a module boundary (D8)** → `InvalidStateTransitionException` (red commit `2b95152`, green commit `4d888ca`, PR #8)
+2. **Check-then-act race in lazy inventory loading (D6)** → `SeatInventory.loadIfAbsent` (Fatima, `SeatInventoryLoadTest`)
+3. **Locale-dependent I/O (SpotBugs `DM_DEFAULT_ENCODING`)** → explicit UTF-8 in `ConsoleUI` (Abdul)
 
 ## Failure scenarios
 

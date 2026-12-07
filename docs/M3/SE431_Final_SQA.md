@@ -3,7 +3,7 @@
 **SeatWise** | Team Lead: Fatima Sultan  
 Repo: https://github.com/fatimazsultan/SeatWise
 
-Build: 31 tests / 0 failures; JaCoCo ≈ 89.9%; Checkstyle 0; PMD 0; SpotBugs 2 (triaged).
+Build: 51 tests / 0 failures; JaCoCo ≈ 90.3%; Checkstyle 0; PMD 0; SpotBugs 2 (triaged).
 
 External inspection: Jagtaar Singh (MiniApiGateway), 21 Nov 2026.
 

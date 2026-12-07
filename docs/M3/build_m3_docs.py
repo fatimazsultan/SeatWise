@@ -149,7 +149,7 @@ def build_se423():
     ])
     body(doc, "Team Lead: Fatima Sultan (2023206)")
     body(doc, "Repository: https://github.com/fatimazsultan/SeatWise")
-    body(doc, "Final evidence build: mvn clean verify → BUILD SUCCESS; 31 tests, 0 failures; JaCoCo ≈ 89.9% lines; Checkstyle 0; demo shows CONFIRMED / PAYMENT FAILED / EXPIRED / RACE winners=1.")
+    body(doc, "Final evidence build: mvn clean verify → BUILD SUCCESS; 51 tests, 0 failures; JaCoCo ≈ 90.3% lines; Checkstyle 0; demo shows CONFIRMED / PAYMENT FAILED / EXPIRED / RACE winners=1.")
 
     h1(doc, "Team roster")
     add_table(doc, ["Role", "Name", "Reg. No.", "Email"], TEAM)
@@ -172,7 +172,7 @@ def build_se423():
             ["Concurrent / async + thread-safety", "Hold-expiry daemon; async notifications; --demo prints RACE winners=1"],
             ["Defensive programming / typed exceptions", "Console prints [CODE] message from SeatWiseException hierarchy"],
             ["Persistent schema", "SQLite schema.sql; data/seatwise.db after a normal run"],
-            ["Tests + ≥60% core coverage", "31 JUnit tests; JaCoCo ≈ 89.9% lines; gate in pom.xml"],
+            ["Tests + ≥60% core coverage", "51 JUnit tests; JaCoCo ≈ 90.3% lines; gate in pom.xml"],
             ["Hosted Git + attributable commits", "github.com/fatimazsultan/SeatWise; feature branches per member"],
             ["CI on push", ".github/workflows/ci.yml runs verify on JDK 17/21 and the jar demo"],
         ],
@@ -190,20 +190,18 @@ def build_se423():
         ],
     )
 
-    h1(doc, "3. Three refactoring smells we removed")
-    body(doc, "Same tests cover behaviour before and after. We did not weaken tests to make a refactor pass.")
-
-    h2(doc, "3.1 Primitive obsession on money")
-    body(doc, "Before: prices were double or raw strings; values like 10.555 could print as long binary fractions.")
-    body(doc, "After: Money stores BigDecimal at scale 2. PriceCalculator returns Money. Unit tests expect 10.56.")
-
-    h2(doc, "3.2 Status switch spread through the service")
-    body(doc, "Before: every operation started with switch (booking.status()).")
-    body(doc, "After: Booking.confirm delegates to BookingState. Illegal moves throw InvalidStateTransitionException from the state class. One switch remains in BookingStates.of, only to rebuild a booking from a stored status.")
-
-    h2(doc, "3.3 Booking calling notifications directly")
-    body(doc, "Before: BookingService would build mail messages and depend on the notification package.")
-    body(doc, "After: it publishes BookingEvent. NotificationService is an observer registered in SeatWiseApp. The booking package does not import notification.")
+    h1(doc, "3. Problems found and corrected in M3 (with commit history)")
+    body(doc, "Money as BigDecimal, the BookingState classes and the Observer between booking and notifications were design decisions from the first commits (M1 design), not refactors, so we do not present them as before/after changes. The three corrections below have a test and a commit trail. The existing suite passes unchanged before and after each one.")
+    add_table(
+        doc,
+        ["Problem (smell)", "Before", "After", "Evidence"],
+        [
+            ["Untyped exception across a module boundary (D8)", "SeatInventory.transition threw a bare IllegalStateException that the UI could not classify", "Throws InvalidStateTransitionException with an error code, like every other lifecycle error", "Red commit 2b95152 (CI: 2 of 5 tests fail), green commit 4d888ca (CI green); SeatInventoryTest; PR #8"],
+            ["Check-then-act race in lazy inventory loading (D6)", "BookingService.hold checked hasEvent then called loadInventory; two threads could both load and the second could overwrite a seat the first had just held", "SeatInventory.loadIfAbsent loads once under the event lock and never overwrites live state", "Red then green commits and SeatInventoryLoadTest (Fatima)"],
+            ["Locale-dependent I/O (SpotBugs DM_DEFAULT_ENCODING)", "ConsoleUI read input with the platform default encoding", "Explicit StandardCharsets.UTF_8", "Commit by Abdul; SpotBugs result"],
+        ],
+    )
+    body(doc, "Test-first evidence: the D8 commits show a failing test pushed first (CI red) and the fix second (CI green). The earlier module tests were written after the code, and we say so in the AI usage log.")
 
     h1(doc, "4. Failure scenarios we can show live")
     bullet(doc, "Card ending in 0000 or containing FAIL → payment FAILED, booking CANCELLED, seat AVAILABLE.")
@@ -242,7 +240,7 @@ def build_se431():
     ])
     body(doc, "Team Lead: Fatima Sultan (2023206)")
     body(doc, "Repository: https://github.com/fatimazsultan/SeatWise")
-    body(doc, "Evidence build used for this report: mvn clean verify → BUILD SUCCESS; Tests run: 31, Failures: 0, Errors: 0; JaCoCo line coverage ≈ 89.9% (1,357 / 1,509); Checkstyle 0; PMD violations 0; SpotBugs 2 (triaged below).")
+    body(doc, "Evidence build used for this report: mvn clean verify → BUILD SUCCESS; Tests run: 51, Failures: 0, Errors: 0; JaCoCo line coverage ≈ 90.3% (1,362 / 1,509); Checkstyle 0; PMD violations 0; SpotBugs 2 (triaged below).")
 
     h1(doc, "Team roster")
     add_table(doc, ["Role", "Name", "Reg. No.", "Email"], TEAM)
@@ -269,7 +267,7 @@ def build_se431():
             ["Documentation", "docs/M1, docs/M2, docs/M3, README, AI usage log"],
             ["Standards / metrics", "Java 17; Checkstyle; JUnit 5; JaCoCo ≥60%; attributable commits"],
             ["Reviews", "Fagan-style inspection 21 Nov 2026 with Jagtaar Singh (team MiniApiGateway); defect log D1–D10"],
-            ["Test", "Black-box and white-box cases from M2 are executed in the 31-test suite + live demo"],
+            ["Test", "Black-box and white-box cases from M2 are executed in the 51-test suite + live demo"],
             ["Problem reporting / CAPA", "D1–D5 closed; D6–D8 and D10 open into residual risk; D9 deferred"],
             ["Tools", "Maven, JUnit, JaCoCo, Checkstyle, PMD, SpotBugs, GitHub Actions"],
             ["Records", "target/surefire-reports, target/site/jacoco, CI logs"],
@@ -278,23 +276,32 @@ def build_se431():
     )
 
     h1(doc, "2. Test execution (this build)")
+    body(doc, "Results come from the GitHub Actions run on develop after PR #8 (JDK 17 and 21 both green). Black-box and white-box designs from M2 were executed by TestDesignExecutionTest, SeatInventoryTest and the existing suites.")
     add_table(
         doc,
-        ["Case designed in M2", "Executed by", "Result"],
+        ["Case designed in M2", "Requirement", "Executed by", "Result"],
         [
-            ["Valid hold and pay", "holdPayConfirmThenCancelReleasesSeats", "Pass"],
-            ["Decline token", "declinedPaymentReleasesTheHold", "Pass"],
-            ["Gateway outage", "gatewayOutageIsRecordedAndHoldIsRolledBack", "Pass"],
-            ["Expiry boundary", "secondCustomerCannotTakeAHeldSeatAndExpiredHoldFreesIt", "Pass"],
-            ["Eight-thread race", "eightThreadsRacingForOneSeatProduceExactlyOneWinner", "Pass"],
-            ["Restart persistence", "sqliteRoundTripSurvivesRestart", "Pass"],
-            ["Illegal state", "bookingStateMachineRejectsIllegalMoves", "Pass"],
-            ["Demo paths together", "demoFinishesAndLaunchOptionsParse", "Pass"],
-            ["Catalog / payment / notification unit suites", "EventServiceTest, PaymentServiceTest, NotificationServiceTest", "Pass (16 tests)"],
+            ["Valid hold and pay", "SW-FR-01/03", "holdPayConfirmThenCancelReleasesSeats", "Pass"],
+            ["EP: invalid email / event not on sale / unknown seat", "SW-FR-01", "bbEp01, bbEp02, bbEp03", "Pass"],
+            ["EP: seat already held", "SW-FR-01", "secondCustomerCannotTakeAHeldSeatAndExpiredHoldFreesIt", "Pass"],
+            ["BVA: 1 and 10 seats valid; 11 and 0 rejected", "SW-FR-01", "bbBva01 to bbBva04", "Pass"],
+            ["BVA: 1 s before, at, 1 s after hold expiry", "SW-FR-02", "bbBva05, bbBva06, bbBva07", "Pass"],
+            ["BVA: pay after expiry is rejected", "SW-FR-02", "bbBva08PayingAfterTheHoldExpiredIsRejected", "Pass"],
+            ["EP: decline token FAIL / card ending 0000", "SW-FR-03", "bbEp04, declinedPaymentReleasesTheHold, PaymentServiceTest", "Pass"],
+            ["Gateway outage", "SW-FR-03", "gatewayOutageIsRecordedAndHoldIsRolledBack", "Pass"],
+            ["White-box expireHolds paths 1 to 3", "SW-FR-02", "wbPath1, wbPath2, wbPath3", "Pass"],
+            ["White-box expireHolds path 4 (confirmed under the lock)", "SW-FR-02", "Not reachable single-threaded; covered by the concurrency design and race tests", "Not executed individually"],
+            ["White-box SeatInventory.hold paths (all available / one unavailable / unknown seat)", "SW-FR-01", "SeatInventoryTest hold-path tests", "Pass"],
+            ["Eight-thread race", "SW-FR-01", "eightThreadsRacingForOneSeatProduceExactlyOneWinner", "Pass"],
+            ["Restart persistence", "SW-FR-04", "sqliteRoundTripSurvivesRestart", "Pass"],
+            ["Illegal state (booking and seat)", "SW-FR-06", "bookingStateMachineRejectsIllegalMoves, SeatInventoryTest", "Pass"],
+            ["Demo paths together", "All", "demoFinishesAndLaunchOptionsParse", "Pass"],
+            ["Catalog / payment / notification unit suites", "SW-FR-05, SW-QR-02", "EventServiceTest, PaymentServiceTest, NotificationServiceTest", "Pass (16 tests)"],
         ],
     )
-    body(doc, "Surefire summary for this run: Tests run: 31, Failures: 0, Errors: 0, Skipped: 0.")
-    body(doc, "Coverage: ≈ 89.9% lines (1,357 covered / 1,509). ConsoleUI and Main stay excluded from the gate (risk R4). The build fails below 60%.")
+    body(doc, "Surefire summary for this run: Tests run: 51, Failures: 0, Errors: 0, Skipped: 0. By class: BookingFlowTest 8, TestDesignExecutionTest 15, EventServiceTest 6, PaymentServiceTest 5, NotificationServiceTest 5, SeatInventoryTest 5, DomainRulesTest 4, AppPersistenceTest 3.")
+    body(doc, "Coverage: 90.3% lines (1,362 covered / 1,509), read from the JaCoCo report uploaded by CI. By package: payment, notification and checkout 100%, catalog 98.8%, app 93.1%, booking 91.7%, booking.state 85.3%, persistence 83.5%, booking.event 74.5%. ConsoleUI and Main stay excluded from the gate (risk R4). The build fails below 60%.")
+    body(doc, "Failed tests and corrective action: the first CI run of PR #8 was deliberately red (2 of 5 SeatInventoryTest tests failed on the untyped exception, defect D8); the fix made it green. Case bbBva08 documents defect D7: a late confirm after expiry is rejected, the booking stays HELD, and the payment attempt remains recorded.")
 
     h1(doc, "3. Static analysis on the final build")
     add_table(
@@ -304,7 +311,7 @@ def build_se431():
             ["Checkstyle", "0 violations", "Gate — errors block merge"],
             ["PMD", "0 violations reported", "Exclusions from M2 still justified (CloseResource, NullAssignment, AvoidUsingVolatile, …)"],
             ["SpotBugs", "2 findings", "DM_DEFAULT_ENCODING in ConsoleUI (accepted for console I/O); UL_UNRELEASED_LOCK_EXCEPTION_PATH in Database (reviewed; connections closed in SeatWiseApp.close / try-with-resources on statements). Tracked as residual hardening for any post-course cleanup"],
-            ["JaCoCo", "≈ 89.9% lines; gate met", "Led by Abdul Hakeem"],
+            ["JaCoCo", "≈ 90.3% lines; gate met", "Led by Abdul Hakeem"],
         ],
     )
 
@@ -316,8 +323,8 @@ def build_se431():
         [
             ["Do overlapping holds get rejected?", "Race winners must be 1; conflicts recorded", "eightThreads… test + SeatInventory counters + --demo", "winners=1, losers=7 on demo; test passes"],
             ["Do we notice a regression before the demo?", "mvn verify exit code on CI", "GitHub Actions", "Red run blocks the branch; local verify is green"],
-            ["Is coverage only on the happy path?", "31 tests including decline / expiry / illegal state", "Surefire report", "Failure paths are first-class tests"],
-            ["Is the 60% gate real?", "Line coverage %", "target/site/jacoco", "≈ 89.9% on this run"],
+            ["Is coverage only on the happy path?", "51 tests including decline / expiry / illegal state", "Surefire report", "Failure paths are first-class tests"],
+            ["Is the 60% gate real?", "Line coverage %", "target/site/jacoco", "≈ 90.3% on this run"],
         ],
     )
 
@@ -348,7 +355,7 @@ def build_se431():
             ["D5 Atomic booking_seats write", "Closed — single transaction in JDBC booking repo"],
             ["D6 First-load race on new event inventory", "Open residual — CAPA-1 still owned by Fatima; race test covers seeded/eager path"],
             ["D7 Charge then confirm race after expiry", "Open residual — CAPA-2 Fatima / Abdul; decline/outage paths covered"],
-            ["D8 Untyped IllegalStateException in SeatInventory.transition", "Open residual — CAPA-3 Fatima"],
+            ["D8 Untyped IllegalStateException in SeatInventory.transition", "Closed — typed InvalidStateTransitionException; red commit 2b95152, green commit 4d888ca (PR #8); SeatInventoryTest"],
             ["D9 Unbounded bookingLocks map", "Deferred (justified at project scale) — CAPA-4"],
             ["D10 No DB unique guard on active seat bookings", "Open residual — CAPA-E Fatima; in-memory lock + race test remain primary control"],
             ["External inspection (21 Nov)", "Completed with Jagtaar Singh; findings folded into D10 / CAPA-E"],
@@ -359,19 +366,23 @@ def build_se431():
     h1(doc, "7. Final RTM")
     add_table(
         doc,
-        ["Id", "Final behaviour", "Verification on this build"],
+        ["Id", "Final behaviour", "Verification on this build", "Status"],
         [
-            ["SW-FR-01", "Single winner for one seat", "Race test + demo RACE winners=1"],
-            ["SW-FR-02", "Expiry releases seats", "Clock test + demo EXPIRED"],
-            ["SW-FR-03", "Failed payment rolls back", "Decline / outage tests + demo PAYMENT FAILED"],
-            ["SW-FR-04", "Restart keeps CONFIRMED", "sqliteRoundTripSurvivesRestart"],
-            ["SW-FR-05", "Prices use scale 2", "Money / pricing tests"],
-            ["SW-FR-06", "Illegal transitions fail", "bookingStateMachineRejectsIllegalMoves"],
-            ["SW-QR-02", "Notifications off booking thread", "Async publisher + NotificationServiceTest"],
-            ["SW-QR-05", "≥60% coverage gate", "JaCoCo ≈ 89.9%; pom gate"],
-            ["SW-QR-06", "JDK 17/21 CI", "GitHub Actions workflow"],
+            ["SW-FR-01", "Single winner for one seat", "Race test, SeatInventoryTest hold paths, bbEp01 to bbEp03, bbBva01 to bbBva04, demo RACE winners=1", "Verified"],
+            ["SW-FR-02", "Expiry releases seats", "Clock test, bbBva05 to bbBva08, wbPath1 to wbPath3, scheduler test, demo EXPIRED", "Verified"],
+            ["SW-FR-03", "Failed payment rolls back", "Decline and outage tests, bbEp04, PaymentServiceTest, demo PAYMENT FAILED", "Verified; known limit D7 (late confirm after expiry)"],
+            ["SW-FR-04", "Restart keeps CONFIRMED", "sqliteRoundTripSurvivesRestart", "Verified"],
+            ["SW-FR-05", "Prices use scale 2", "moneyRoundsAndRejectsGarbage, eventBuilderValidatesAndSeatMapIsPriced, EventServiceTest", "Verified"],
+            ["SW-FR-06", "Illegal transitions fail with a typed error", "bookingStateMachineRejectsIllegalMoves, SeatInventoryTest (D8 closed)", "Verified"],
+            ["SW-QR-01", "Failed DB write leaves no orphan hold", "Compensation in BookingService.hold; inspection defects D3 and D4", "Verified by inspection and code review"],
+            ["SW-QR-02", "Notifications off booking thread", "AsyncEventPublisher, NotificationServiceTest", "Verified"],
+            ["SW-QR-03", "Console shows error code and reason", "consoleListsEventsAndExits; error-code printing in ConsoleUI", "Partly verified"],
+            ["SW-QR-04", "Email validated, no card data stored", "Guard.email, customerAndGuardRejectBadInput; Payment stores only the gateway reference", "Verified"],
+            ["SW-QR-05", "At least 60% coverage", "JaCoCo gate; 90.3% on this build", "Verified"],
+            ["SW-QR-06", "JDK 17 and 21 in CI", "GitHub Actions matrix", "Verified"],
         ],
     )
+    body(doc, "Outstanding defects and their dispositions are traceable in section 6.")
 
     h1(doc, "8. What to upload (SE431)")
     bullet(doc, "This final SQA Word/PDF")
@@ -450,7 +461,7 @@ def build_ai_log():
                 "Cursor",
                 "M3 package",
                 "Final SE423/SE431 Word reports + this log + submission zip",
-                "Numbers taken from a real mvn clean verify on github.com/fatimazsultan/SeatWise (31 tests, ≈89.9% coverage)",
+                "Numbers taken from a real mvn clean verify on github.com/fatimazsultan/SeatWise (51 tests, ≈90.3% coverage)",
                 "Rebuild locally before viva; open Surefire/JaCoCo/Actions",
             ],
         ],
@@ -488,13 +499,13 @@ BEFORE THE VIVA
 1. git clone https://github.com/fatimazsultan/SeatWise.git
 2. mvn clean verify          # must be BUILD SUCCESS
 3. java -jar target/seatwise.jar --demo
-4. Open target/site/jacoco/index.html  (coverage ≥ 60%; this pack was built from ≈89.9%)
+4. Open target/site/jacoco/index.html  (coverage ≥ 60%; this pack was built from ≈90.3%)
 5. Open GitHub Actions and show more than one green run
 6. Practise the live console walkthrough in DEMO_SCRIPT_M3.txt
 
 Evidence numbers used in the Word docs (from a local verify of the hosted main branch):
-  Tests run: 31, Failures: 0, Errors: 0
-  JaCoCo lines ≈ 89.9% (1357/1509)
+  Tests run: 51, Failures: 0, Errors: 0
+  JaCoCo lines ≈ 90.3% (1362/1509)
   Checkstyle 0, PMD 0, SpotBugs 2 (triaged in the SE431 report)
 """
     (folder / "README_SUBMIT.txt").write_text(text)
@@ -548,7 +559,7 @@ def update_markdown():
 **SeatWise** | Team Lead: Fatima Sultan (2023206)  
 Repo: https://github.com/fatimazsultan/SeatWise
 
-Evidence build: `mvn clean verify` → BUILD SUCCESS; **31 tests**, 0 failures; JaCoCo ≈ **89.9%**; Checkstyle 0; demo shows CONFIRMED / PAYMENT FAILED / EXPIRED / `RACE winners=1`.
+Evidence build: `mvn clean verify` → BUILD SUCCESS; **51 tests**, 0 failures; JaCoCo ≈ **90.3%**; Checkstyle 0; demo shows CONFIRMED / PAYMENT FAILED / EXPIRED / `RACE winners=1`.
 
 ## Completeness
 
@@ -561,15 +572,17 @@ All planned modules are integrated and reachable from `java -jar target/seatwise
 | Concurrency | `--demo` prints `RACE winners=1` |
 | Defensive exceptions | Console prints `[CODE] message` |
 | Database | `schema.sql` + `data/seatwise.db` after a normal run |
-| Tests and 60% | 31 tests; ≈89.9% lines; gate in `pom.xml` |
+| Tests and 60% | 51 tests; ≈90.3% lines; gate in `pom.xml` |
 | CI | `.github/workflows/ci.yml` on JDK 17/21 + jar demo |
 | Hosted Git | https://github.com/fatimazsultan/SeatWise |
 
-## Three refactors
+## Problems corrected in M3 (with commit history)
 
-1. **Primitive obsession on money** → `Money` / `BigDecimal` scale 2  
-2. **Status switch spread through service** → `BookingState` hierarchy  
-3. **Booking calling notifications** → Observer (`BookingEvent` / `NotificationService`)
+Money as `BigDecimal`, the `BookingState` hierarchy and the Observer between booking and notifications were design decisions from the first commits, not refactors.
+
+1. **Untyped exception across a module boundary (D8)** → `InvalidStateTransitionException` (red commit `2b95152`, green commit `4d888ca`, PR #8)
+2. **Check-then-act race in lazy inventory loading (D6)** → `SeatInventory.loadIfAbsent` (Fatima, `SeatInventoryLoadTest`)
+3. **Locale-dependent I/O (SpotBugs `DM_DEFAULT_ENCODING`)** → explicit UTF-8 in `ConsoleUI` (Abdul)
 
 ## Failure scenarios
 
@@ -588,7 +601,7 @@ Decline (`FAIL`/`0000`), gateway outage, hold expiry, eight-thread race, restart
 **SeatWise** | Team Lead: Fatima Sultan  
 Repo: https://github.com/fatimazsultan/SeatWise
 
-Build: 31 tests / 0 failures; JaCoCo ≈ 89.9%; Checkstyle 0; PMD 0; SpotBugs 2 (triaged).
+Build: 51 tests / 0 failures; JaCoCo ≈ 90.3%; Checkstyle 0; PMD 0; SpotBugs 2 (triaged).
 
 External inspection: Jagtaar Singh (MiniApiGateway), 21 Nov 2026.
 
