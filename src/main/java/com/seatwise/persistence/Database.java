@@ -97,8 +97,11 @@ public final class Database implements AutoCloseable {
             rollback();
             throw e;
         } finally {
-            restoreAutoCommit();
-            lock.unlock();
+            try {
+                restoreAutoCommit();
+            } finally {
+                lock.unlock();
+            }
         }
     }
 
