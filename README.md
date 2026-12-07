@@ -4,6 +4,20 @@ Event ticketing and seat reservation system for the joint SE423 (Software Constr
 
 A customer can browse a published event, hold seats for a limited time, pay, and receive a confirmation. If two people request the same seat, only one hold succeeds. If payment is declined or the hold expires, the seats go back on sale.
 
+## Project status (Milestone 3)
+
+All construction work is complete and merged into `develop`. Verified on the latest build:
+
+| Check | Result |
+| --- | --- |
+| Tests | 54 run, 0 failures |
+| Line coverage (JaCoCo) | 90.9% (1,384 / 1,523); gate is 60% |
+| Checkstyle / PMD / SpotBugs | 0 / 0 / 0 |
+| Inspection defects D1 to D10 | D1-D8 and D10 fixed (D6, D7, D8, D10 test-first with a red then green CI run); D9 deferred with justification |
+| Static analysis items | SA-1 and SA-2 fixed |
+
+Known limits are listed in the M3 report: a sub-millisecond window remains in D7 if a hold expires between the payment check and the charge, and the D10 database guard is an SQLite trigger.
+
 ## Modules
 
 | Module | Package | What it does |
@@ -24,7 +38,6 @@ A customer can browse a published event, hold seats for a limited time, pay, and
 ## Run the tests and quality gates
 
 ```bash
-cd ProjectSE
 mvn clean verify
 ```
 
@@ -86,5 +99,7 @@ In the menu, seat labels look like `VIP-A-1,VIP-A-2`. A card or account referenc
 See `docs/DEMO_SCRIPT.md` for the order to present the work, and `docs/M1`, `docs/M2`, `docs/M3` for the milestone write-ups.
 
 **Team:** Chaudhry Ahmed Ali Khan (2023167), Fatima Sultan (2023206, Team Lead), Abdul Hakeem (2023007).
+
+**Milestone 3 documents:** `docs/M3/SE423_M3_Final.docx`, `docs/M3/SE431_M3_Final_SQA.docx`, `docs/M3/AI_Usage_Log_M3.docx`, with supporting notes in `docs/M3/GQM_FINAL.md` and `docs/M3/STATIC_ANALYSIS_M3.md`. Measurements are produced by `python scripts/collect_metrics.py` after `mvn clean verify`. The final submission commit is tagged `m3-final` once the team lead creates it.
 
 **Milestone 2 uploads:** `docs/M2/SE423_M2_Construction.docx`, `docs/M2/SE431_M2_Inspection_Tests_SCM.docx`, `docs/M2/AI_Usage_Log.docx`, plus hosted repo link. Fill the external Fagan inspector name before SE431 upload.
