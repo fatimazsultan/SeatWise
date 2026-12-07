@@ -68,9 +68,7 @@ public class BookingService {
         Instant now = clock.instant();
         Event event = requireEvent(eventId);
         Guard.that(event.isOnSale(now), "Event " + eventId + " is not on sale");
-        if (!inventory.hasEvent(eventId)) {
-            loadInventory(eventId);
-        }
+        inventory.loadIfAbsent(eventId, () -> seats.findStatusByEvent(eventId));
         Booking booking = new Booking(Ids.next("BK"), eventId, customer, seatIds, quotedTotal, now);
         inventory.hold(eventId, seatIds);
         try {

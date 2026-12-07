@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Supplier;
 
 /**
  * In-memory source of truth for seat availability.
@@ -36,6 +37,26 @@ public final class SeatInventory {
         try {
             eventSeats.status.clear();
             eventSeats.status.putAll(statuses);
+            eventSeats.loaded = true;
+        } finally {
+            eventSeats.lock.unlock();
+        }
+    }
+
+    /**
+     * Loads the event's seats once. Later calls return at once and never overwrite live seat state,
+     * so two threads racing on a brand-new event cannot reset a seat the other thread just held.
+     */
+    public void loadIfAbsent(String eventId, Supplier<Map<String, SeatStatus>> loader) {
+        Guard.notBlank(eventId, "eventId");
+        Guard.notNull(loader, "loader");
+        EventSeats eventSeats = byEvent.computeIfAbsent(eventId, key -> new EventSeats());
+        eventSeats.lock.lock();
+        try {
+            if (!eventSeats.loaded) {
+                eventSeats.status.putAll(Guard.notNull(loader.get(), "statuses"));
+                eventSeats.loaded = true;
+            }
         } finally {
             eventSeats.lock.unlock();
         }
@@ -172,5 +193,6 @@ public final class SeatInventory {
     private static final class EventSeats {
         private final ReentrantLock lock = new ReentrantLock();
         private final Map<String, SeatStatus> status = new HashMap<>();
+        private boolean loaded;
     }
 }
