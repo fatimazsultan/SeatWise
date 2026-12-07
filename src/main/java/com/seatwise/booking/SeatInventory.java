@@ -3,6 +3,7 @@ package com.seatwise.booking;
 import com.seatwise.catalog.SeatStatus;
 import com.seatwise.common.EntityNotFoundException;
 import com.seatwise.common.Guard;
+import com.seatwise.common.InvalidStateTransitionException;
 import com.seatwise.common.SeatUnavailableException;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -124,7 +125,8 @@ public final class SeatInventory {
             for (String seatId : seatIds) {
                 SeatStatus current = requireStatus(eventSeats, seatId);
                 if (current != from) {
-                    throw new IllegalStateException("Seat " + seatId + " expected " + from + " but was " + current);
+                    throw new InvalidStateTransitionException("seat " + seatId, current.name(),
+                            "change from " + from + " to " + to);
                 }
             }
             putAll(eventSeats, seatIds, to);
