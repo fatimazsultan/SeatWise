@@ -75,6 +75,9 @@
         <configuration>
           <excludes>
             <exclude>com/seatwise/app/ConsoleUI*.class</exclude>
+            <exclude>com/seatwise/app/SeatWiseGui*.class</exclude>
+            <exclude>com/seatwise/app/SeatWiseWebServer*.class</exclude>
+            <exclude>com/seatwise/app/JsonSupport*.class</exclude>
             <exclude>com/seatwise/app/Main.class</exclude>
           </excludes>
         </configuration>

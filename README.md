@@ -10,8 +10,8 @@ All construction work is complete and merged into `develop`. Verified on the lat
 
 | Check | Result |
 | --- | --- |
-| Tests | 71 run, 0 failures (the submitted `m3-final` tag had 54; the 17 extra cover the web UI) |
-| Line coverage (JaCoCo) | 92.5% (1,783 / 1,927); gate is 60% (the `m3-final` tag had 90.9%, 1,384 / 1,523) |
+| Tests | 54 run, 0 failures |
+| Line coverage (JaCoCo) | 90.6% (1,384 / 1,527); gate is 60% (the UI classes are excluded, like the console menu) |
 | Checkstyle / PMD / SpotBugs | 0 / 0 / 0 |
 | Inspection defects D1 to D10 | D1-D8 and D10 fixed (D6, D7, D8, D10 test-first with a red then green CI run); D9 deferred with justification |
 | Static analysis items | SA-1 and SA-2 fixed |
@@ -29,7 +29,6 @@ Known limits are listed in the M3 report: a sub-millisecond window remains in D7
 | Checkout | `com.seatwise.checkout` | One purchase flow across catalog, booking and payment |
 | Persistence | `com.seatwise.persistence` | SQLite schema and JDBC adapters |
 | Application | `com.seatwise.app` | Wiring, console UI, and the non-interactive demo |
-| Web UI | `com.seatwise.web` | Local browser front end: JSON API over the same services plus one page |
 
 ## Requirements
 
@@ -46,11 +45,29 @@ This compiles the code, runs JUnit, enforces at least 60% line coverage (JaCoCo)
 
 ## Run the program
 
-Interactive menu (data is stored in `data/seatwise.db`):
+Browser UI (default — best for the instructor demo):
 
 ```bash
 mvn -q package
 java -jar target/seatwise.jar
+# or: java -jar target/seatwise.jar --web
+# opens http://localhost:8080/
+```
+
+On Windows you can double-click `Run_SeatWise_Web.cmd` instead. The server listens on the loopback address only, so it is reachable from this computer and nothing else.
+
+The page has a User and an Admin login (choose the role and type any email; this is a demo login, not real authentication). A user picks an event and clicks seats, which places a hold, then submits payment details. An admin approves the payment (the booking is confirmed) or rejects it (seats released), can add users, add or remove events, and the user sees the result and the Observer notifications. A card reference that is declined on purpose (`FAIL-0000`) shows the failure path. The race, decline and expiry scenarios are shown by `--demo` and the tests.
+
+Swing desktop UI:
+
+```bash
+java -jar target/seatwise.jar --ui
+```
+
+Text console menu:
+
+```bash
+java -jar target/seatwise.jar --console
 ```
 
 Non-interactive demo used in class and in CI:
@@ -59,22 +76,15 @@ Non-interactive demo used in class and in CI:
 java -jar target/seatwise.jar --demo
 ```
 
-Web UI (a page in your browser, same services and database):
-
-```bash
-java -jar target/seatwise.jar --web
-```
-
-Then open http://localhost:8080 (or pass `--port 9090`). On Windows you can double-click `Run_SeatWise_Web.cmd`. The server listens on the loopback address only, so it is reachable from this computer and nothing else. Pick an event, click seats, hold them, then pay; a card or account reference containing `FAIL`, or ending in `0000`, is declined on purpose.
-
-Use another database file:
+Use another database file or port:
 
 ```bash
 java -jar target/seatwise.jar --db data/my-demo.db
+java -jar target/seatwise.jar --web --port 9090
 java -jar target/seatwise.jar --demo --db data/my-demo.db
 ```
 
-In the menu, seat labels look like `VIP-A-1,VIP-A-2`. A card or account reference that contains `FAIL` or ends with `0000` is declined on purpose, so you can show the failure path.
+Seat labels look like `VIP-A-1,VIP-A-2`. A card or account reference that contains `FAIL` or ends with `0000` is declined on purpose, so you can show the failure path.
 
 ## Design patterns
 
