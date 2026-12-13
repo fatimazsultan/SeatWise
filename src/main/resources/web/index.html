@@ -12,18 +12,22 @@
 <body class="on-login">
   <div class="atmosphere" aria-hidden="true"></div>
 
-  <!-- PAGE 1: LOGIN -->
   <section id="login-view" class="login-view">
     <div class="login-card">
       <p class="eyebrow">SE423 / SE431 demo</p>
       <h1 class="brand">SeatWise</h1>
-      <p class="tagline">Sign in to open your panel on this same page.</p>
+      <p class="tagline">Hold seats → enter payment → admin approves → booked.</p>
 
       <form id="login-form" class="form">
         <label>I am a
           <select id="login-role">
             <option value="USER">User</option>
             <option value="ADMIN">Admin</option>
+          </select>
+        </label>
+        <label id="saved-user-wrap">Saved user
+          <select id="saved-users">
+            <option value="">— type name/email below —</option>
           </select>
         </label>
         <label>Name
@@ -40,13 +44,15 @@
         <button type="button" class="btn ghost wide" id="btn-admin-login">Quick: Admin panel</button>
       </div>
 
-      <p class="hint login-hint">
-        After login you stay on this site — User selects seats, Admin approves.
-      </p>
+      <form id="add-user-login-form" class="form compact add-user-box">
+        <p class="section-label">Add user</p>
+        <label>Name <input id="new-user-name" placeholder="New user name" required /></label>
+        <label>Email <input id="new-user-email" type="email" placeholder="new@example.com" required /></label>
+        <button type="submit" class="btn accent wide">Add user</button>
+      </form>
     </div>
   </section>
 
-  <!-- PAGE 2: APP (same screen, shown after login) -->
   <div id="app-view" class="app-view" hidden>
     <header class="topbar">
       <div class="brand-block">
@@ -78,12 +84,12 @@
         <div class="panel-head">
           <div>
             <h2 id="map-title">Seat map</h2>
-            <p class="muted" id="map-subtitle">Select seats, then request booking</p>
+            <p class="muted" id="map-subtitle">1) Hold free seats &nbsp; 2) Enter payment</p>
           </div>
           <div class="legend">
             <span><i class="swatch available"></i>Available</span>
             <span><i class="swatch selected"></i>Selected</span>
-            <span><i class="swatch held"></i>Pending</span>
+            <span><i class="swatch held"></i>Held</span>
             <span><i class="swatch booked"></i>Booked</span>
           </div>
         </div>
@@ -91,12 +97,32 @@
         <div id="seat-map" class="seat-map"></div>
         <p class="selection-line" id="selection-line">No seats selected</p>
         <div class="stack-actions inline">
-          <button type="button" class="btn solid" id="btn-request">Request selected seats</button>
+          <button type="button" class="btn solid" id="btn-request">Hold selected seats</button>
+        </div>
+
+        <div id="payment-panel" class="payment-panel" hidden>
+          <h3>Payment details</h3>
+          <p class="muted" id="payment-booking-line">Complete payment for your hold</p>
+          <form id="payment-form" class="form compact">
+            <input type="hidden" id="pay-booking-id" />
+            <label>Payment method
+              <select id="pay-method">
+                <option value="CARD">Card</option>
+                <option value="WALLET">Wallet</option>
+                <option value="BANK_TRANSFER">Bank transfer</option>
+              </select>
+            </label>
+            <label id="pay-detail-label">Card number
+              <input id="pay-instrument" value="4242424242424242" required />
+            </label>
+            <p class="hint">Tip: ending in 0000 or containing FAIL will be declined when admin approves.</p>
+            <button type="submit" class="btn accent">Submit payment for admin approval</button>
+          </form>
         </div>
       </section>
 
       <aside class="panel">
-        <div class="panel-head"><h2>My requests</h2></div>
+        <div class="panel-head"><h2>My holds &amp; bookings</h2></div>
         <div id="my-bookings" class="list-block"></div>
         <div class="panel-head" style="margin-top:1rem"><h2>My notifications</h2></div>
         <div id="user-notifications" class="notify-list"></div>
@@ -106,10 +132,10 @@
     <main id="admin-panel" class="admin-layout" hidden>
       <section class="panel">
         <div class="panel-head">
-          <h2>Pending seat requests</h2>
+          <h2>Pending payments / holds</h2>
           <span class="chip" id="pending-count">0</span>
         </div>
-        <p class="muted">Approve to book the seat and notify the user. Reject releases the seats.</p>
+        <p class="muted">Approve only after the user submits payment details. That books the seat and notifies them.</p>
         <div id="pending-list" class="list-block"></div>
       </section>
 
@@ -125,6 +151,14 @@
         </form>
         <div class="panel-head" style="margin-top:1.2rem"><h2>All events</h2></div>
         <div id="admin-event-list" class="list-block"></div>
+
+        <div class="panel-head" style="margin-top:1.2rem"><h2>Add user</h2></div>
+        <form id="add-user-admin-form" class="form compact">
+          <label>Name <input id="admin-new-user-name" required placeholder="User name" /></label>
+          <label>Email <input id="admin-new-user-email" type="email" required placeholder="user@example.com" /></label>
+          <button type="submit" class="btn accent">Add user</button>
+        </form>
+        <div id="admin-user-list" class="list-block" style="margin-top:0.75rem"></div>
       </section>
     </main>
   </div>

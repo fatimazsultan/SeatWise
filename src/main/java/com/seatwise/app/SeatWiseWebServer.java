@@ -39,24 +39,32 @@ import java.util.concurrent.Executors;
 import java.util.logging.Logger;
 
 /**
- * Browser demo with separate User and Admin panels. User requests seats; Admin
- * approves/rejects. Same SeatWiseApp backend (hold → confirm / cancel).
+ * Browser demo with separate User and Admin panels.
+ * Flow: user holds seats → user submits payment details → admin approves payment → booked.
  */
 public final class SeatWiseWebServer implements AutoCloseable {
 
     private static final Logger LOG = Logger.getLogger(SeatWiseWebServer.class.getName());
     private static final int DEFAULT_PORT = 8080;
-    private static final String ADMIN_CARD = "4242424242424242";
 
     private final SeatWiseApp app;
     private final HttpServer server;
     private final int port;
     private final ConcurrentHashMap<String, Session> sessions = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, PendingPayment> pendingPayments = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, RegisteredUser> registeredUsers = new ConcurrentHashMap<>();
 
     private SeatWiseWebServer(SeatWiseApp app, HttpServer server, int port) {
         this.app = app;
         this.server = server;
         this.port = port;
+        seedUsers();
+    }
+
+    private void seedUsers() {
+        registeredUsers.put("aisha@example.com", new RegisteredUser("Aisha Khan", "aisha@example.com"));
+        registeredUsers.put("bilal@example.com", new RegisteredUser("Bilal Ahmed", "bilal@example.com"));
+        registeredUsers.put("sara@example.com", new RegisteredUser("Sara Malik", "sara@example.com"));
     }
 
     public static SeatWiseWebServer start(Path databaseFile, int port) throws IOException {
@@ -116,14 +124,26 @@ public final class SeatWiseWebServer implements AutoCloseable {
         server.createContext("/api/events", exchange -> handle(exchange, "GET", this::listEvents));
         server.createContext("/api/seats", exchange -> handle(exchange, "GET", this::listSeats));
         server.createContext("/api/request-booking", exchange -> handle(exchange, "POST", this::requestBooking));
+        server.createContext("/api/submit-payment", exchange -> handle(exchange, "POST", this::submitPayment));
         server.createContext("/api/my-bookings", exchange -> handle(exchange, "GET", this::myBookings));
         server.createContext("/api/notifications", exchange -> handle(exchange, "GET", this::listNotifications));
+        server.createContext("/api/users", exchange -> handleUsers(exchange));
         server.createContext("/api/admin/pending", exchange -> handle(exchange, "GET", this::adminPending));
         server.createContext("/api/admin/approve", exchange -> handle(exchange, "POST", this::adminApprove));
         server.createContext("/api/admin/reject", exchange -> handle(exchange, "POST", this::adminReject));
         server.createContext("/api/admin/events", exchange -> handle(exchange, "GET", this::adminListEvents));
         server.createContext("/api/admin/create-event", exchange -> handle(exchange, "POST", this::adminCreateEvent));
         server.createContext("/api/admin/remove-event", exchange -> handle(exchange, "POST", this::adminRemoveEvent));
+    }
+
+    private void handleUsers(HttpExchange exchange) throws IOException {
+        if ("GET".equalsIgnoreCase(exchange.getRequestMethod())) {
+            handle(exchange, "GET", this::listUsers);
+        } else if ("POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+            handle(exchange, "POST", this::addUser);
+        } else {
+            sendJson(exchange, 405, Map.of("error", "Method not allowed"));
+        }
     }
 
     private void serveStatic(HttpExchange exchange) throws IOException {
@@ -177,6 +197,9 @@ public final class SeatWiseWebServer implements AutoCloseable {
         if (name.isBlank()) {
             int at = email.indexOf('@');
             name = at > 0 ? email.substring(0, at) : ("ADMIN".equals(roleRaw) ? "Admin" : "User");
+        }
+        if ("USER".equals(roleRaw)) {
+            registeredUsers.putIfAbsent(email, new RegisteredUser(name, email));
         }
         String token = Ids.next("SESS");
         Session session = new Session(token, roleRaw, email, name);
@@ -260,8 +283,73 @@ public final class SeatWiseWebServer implements AutoCloseable {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("booking", bookingJson(held));
         payload.put("quote", quote.toPlainString());
-        payload.put("message", "Seat request sent. Waiting for admin approval.");
+        payload.put("message", "Seats held. Open payment and enter your details to request booking.");
         return payload;
+    }
+
+    private Object submitPayment(HttpExchange exchange) throws IOException {
+        Session session = requireRole(exchange, "USER");
+        Map<String, Object> body = readBody(exchange);
+        String bookingId = JsonSupport.text(body, "bookingId");
+        String methodRaw = JsonSupport.text(body, "method").toUpperCase(Locale.ROOT);
+        String instrument = JsonSupport.text(body, "instrumentRef");
+        if (bookingId.isBlank()) {
+            throw new SeatWiseException("WEB", "bookingId is required");
+        }
+        if (instrument.isBlank()) {
+            throw new SeatWiseException("WEB", "Enter payment details (card / wallet / account)");
+        }
+        PaymentMethod method;
+        try {
+            method = PaymentMethod.valueOf(methodRaw);
+        } catch (IllegalArgumentException ex) {
+            throw new SeatWiseException("WEB", "Payment method must be CARD, WALLET, or BANK_TRANSFER");
+        }
+        Booking booking = app.bookings().getById(bookingId);
+        if (booking.status() != BookingStatus.HELD) {
+            throw new SeatWiseException("WEB", "Only held seats can be paid for (status " + booking.status() + ")");
+        }
+        if (!booking.customer().email().equalsIgnoreCase(session.email())) {
+            throw new SeatWiseException("AUTH", "This hold belongs to another user");
+        }
+        pendingPayments.put(bookingId, new PendingPayment(bookingId, method, instrument, session.email()));
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("booking", bookingJson(booking));
+        payload.put("message", "Payment details submitted. Waiting for admin to approve payment.");
+        return payload;
+    }
+
+    private Object listUsers(HttpExchange exchange) {
+        List<Map<String, Object>> users = new ArrayList<>();
+        for (RegisteredUser user : registeredUsers.values()) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("name", user.name());
+            row.put("email", user.email());
+            users.add(row);
+        }
+        users.sort((a, b) -> String.valueOf(a.get("name")).compareToIgnoreCase(String.valueOf(b.get("name"))));
+        return Map.of("users", users);
+    }
+
+    private Object addUser(HttpExchange exchange) throws IOException {
+        Map<String, Object> body = readBody(exchange);
+        String name = JsonSupport.text(body, "name");
+        String email = JsonSupport.text(body, "email").trim().toLowerCase(Locale.ROOT);
+        if (name.isBlank()) {
+            throw new SeatWiseException("WEB", "User name is required");
+        }
+        if (email.isBlank() || !email.contains("@")) {
+            throw new SeatWiseException("WEB", "Valid user email is required");
+        }
+        if (registeredUsers.containsKey(email)) {
+            throw new SeatWiseException("WEB", "User with this email already exists");
+        }
+        RegisteredUser user = new RegisteredUser(name, email);
+        registeredUsers.put(email, user);
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("name", user.name());
+        row.put("email", user.email());
+        return Map.of("user", row, "message", "User added. They can login with this email.");
     }
 
     private Object myBookings(HttpExchange exchange) {
@@ -303,10 +391,16 @@ public final class SeatWiseWebServer implements AutoCloseable {
         requireRole(exchange, "ADMIN");
         Map<String, Object> body = readBody(exchange);
         String bookingId = JsonSupport.text(body, "bookingId");
-        Booking confirmed = app.checkout().payAndConfirm(bookingId, PaymentMethod.CARD, ADMIN_CARD);
+        PendingPayment payment = pendingPayments.get(bookingId);
+        if (payment == null) {
+            throw new SeatWiseException("WEB",
+                    "User has not submitted payment details yet. Wait until status is PAYMENT_PENDING.");
+        }
+        Booking confirmed = app.checkout().payAndConfirm(bookingId, payment.method(), payment.instrumentRef());
+        pendingPayments.remove(bookingId);
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("booking", bookingJson(confirmed));
-        payload.put("message", "Approved. Seat booked and user notified.");
+        payload.put("message", "Payment approved. Seat booked and user notified.");
         return payload;
     }
 
@@ -314,8 +408,9 @@ public final class SeatWiseWebServer implements AutoCloseable {
         requireRole(exchange, "ADMIN");
         Map<String, Object> body = readBody(exchange);
         String bookingId = JsonSupport.text(body, "bookingId");
-        Booking cancelled = app.bookings().cancel(bookingId, "Rejected by admin");
-        return Map.of("booking", bookingJson(cancelled), "message", "Request rejected. Seats released.");
+        pendingPayments.remove(bookingId);
+        Booking cancelled = app.bookings().cancel(bookingId, "Payment / booking rejected by admin");
+        return Map.of("booking", bookingJson(cancelled), "message", "Rejected. Seats released.");
     }
 
     private Object adminListEvents(HttpExchange exchange) {
@@ -457,13 +552,32 @@ public final class SeatWiseWebServer implements AutoCloseable {
         row.put("paymentId", booking.paymentId().orElse(null));
         row.put("expiresAt", booking.expiresAt().map(Object::toString).orElse(null));
         row.put("createdAt", booking.createdAt().toString());
-        String statusLabel = switch (booking.status()) {
-            case HELD -> "WAITING_APPROVAL";
-            case CONFIRMED -> "BOOKED";
-            default -> booking.status().name();
-        };
+        PendingPayment payment = pendingPayments.get(booking.id());
+        boolean paymentSubmitted = payment != null && booking.status() == BookingStatus.HELD;
+        row.put("paymentSubmitted", paymentSubmitted);
+        if (paymentSubmitted) {
+            row.put("paymentMethod", payment.method().name());
+            row.put("paymentInstrumentMasked", maskInstrument(payment.instrumentRef()));
+        }
+        String statusLabel;
+        if (booking.status() == BookingStatus.CONFIRMED) {
+            statusLabel = "BOOKED";
+        } else if (booking.status() == BookingStatus.HELD && paymentSubmitted) {
+            statusLabel = "PAYMENT_PENDING";
+        } else if (booking.status() == BookingStatus.HELD) {
+            statusLabel = "HELD";
+        } else {
+            statusLabel = booking.status().name();
+        }
         row.put("statusLabel", statusLabel);
         return row;
+    }
+
+    private static String maskInstrument(String instrument) {
+        if (instrument == null || instrument.length() < 4) {
+            return "****";
+        }
+        return "****" + instrument.substring(instrument.length() - 4);
     }
 
     private Map<String, Object> notificationJson(Notification note) {
@@ -576,6 +690,12 @@ public final class SeatWiseWebServer implements AutoCloseable {
         boolean isAdmin() {
             return "ADMIN".equals(role);
         }
+    }
+
+    private record PendingPayment(String bookingId, PaymentMethod method, String instrumentRef, String email) {
+    }
+
+    private record RegisteredUser(String name, String email) {
     }
 
     @FunctionalInterface

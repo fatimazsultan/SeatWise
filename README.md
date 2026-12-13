@@ -56,7 +56,7 @@ java -jar target/seatwise.jar
 
 On Windows you can double-click `Run_SeatWise_Web.cmd` instead. The server listens on the loopback address only, so it is reachable from this computer and nothing else.
 
-The page has a User and an Admin login (choose the role and type any email; this is a demo login, not real authentication). A user picks an event, clicks seats and sends a request, which places a hold. An admin then approves it (payment and confirmation) or rejects it (seats released), can add or remove events, and the user sees the result and the Observer notifications. The race, decline and expiry scenarios are shown by `--demo` and the tests.
+The page has a User and an Admin login (choose the role and type any email; this is a demo login, not real authentication). A user picks an event and clicks seats, which places a hold, then submits payment details. An admin approves the payment (the booking is confirmed) or rejects it (seats released), can add users, add or remove events, and the user sees the result and the Observer notifications. A card reference that is declined on purpose (`FAIL-0000`) shows the failure path. The race, decline and expiry scenarios are shown by `--demo` and the tests.
 
 Swing desktop UI:
 

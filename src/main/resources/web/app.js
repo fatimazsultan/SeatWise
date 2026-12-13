@@ -1,9 +1,9 @@
 (() => {
   const state = {
-    token: localStorage.getItem("seatwise_token") || "",
-    role: localStorage.getItem("seatwise_role") || "",
-    email: localStorage.getItem("seatwise_email") || "",
-    name: localStorage.getItem("seatwise_name") || "",
+    token: "",
+    role: "",
+    email: "",
+    name: "",
     eventId: null,
     seats: [],
     selected: new Set(),
@@ -29,10 +29,6 @@
     state.role = data.role;
     state.email = data.email;
     state.name = data.name;
-    localStorage.setItem("seatwise_token", state.token);
-    localStorage.setItem("seatwise_role", data.role);
-    localStorage.setItem("seatwise_email", data.email);
-    localStorage.setItem("seatwise_name", data.name);
   }
 
   function clearSession() {
@@ -40,9 +36,6 @@
     state.role = "";
     state.email = "";
     state.name = "";
-    ["seatwise_token", "seatwise_role", "seatwise_email", "seatwise_name"].forEach((k) =>
-      localStorage.removeItem(k)
-    );
   }
 
   async function api(path, options = {}) {
@@ -50,18 +43,10 @@
       "Content-Type": "application/json",
       ...(options.headers || {}),
     };
-    if (state.token) {
-      headers["X-Session-Token"] = state.token;
-    }
-    if (state.role) {
-      headers["X-Role"] = state.role;
-    }
-    if (state.email) {
-      headers["X-Email"] = state.email;
-    }
-    if (state.name) {
-      headers["X-Name"] = state.name;
-    }
+    if (state.token) headers["X-Session-Token"] = state.token;
+    if (state.role) headers["X-Role"] = state.role;
+    if (state.email) headers["X-Email"] = state.email;
+    if (state.name) headers["X-Name"] = state.name;
     const response = await fetch(path, { ...options, headers });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
@@ -89,7 +74,9 @@
     $("booked-banner").hidden = true;
     $("user-panel").hidden = true;
     $("admin-panel").hidden = true;
+    $("payment-panel").hidden = true;
     window.location.hash = "#login";
+    loadSavedUsers().catch(() => {});
   }
 
   function showApp() {
@@ -104,9 +91,7 @@
     $("admin-panel").hidden = isUser;
     window.location.hash = isUser ? "#user" : "#admin";
     if (isUser) {
-      refreshUser()
-        .then(startPolling)
-        .catch((err) => toast(err.message, "error"));
+      refreshUser().then(startPolling).catch((err) => toast(err.message, "error"));
     } else {
       refreshAdmin().catch((err) => toast(err.message, "error"));
     }
@@ -133,9 +118,7 @@
 
   async function refreshUser() {
     await loadUserEvents();
-    if (state.eventId) {
-      await loadSeats();
-    }
+    if (state.eventId) await loadSeats();
     await loadMyBookings(false);
     await loadUserNotifications();
   }
@@ -143,25 +126,46 @@
   async function refreshAdmin() {
     await loadPending();
     await loadAdminEvents();
+    await loadAdminUsers();
+  }
+
+  async function loadSavedUsers() {
+    const data = await api("/api/users");
+    const select = $("saved-users");
+    const current = select.value;
+    select.innerHTML = '<option value="">— type name/email below —</option>';
+    for (const user of data.users || []) {
+      const opt = document.createElement("option");
+      opt.value = user.email;
+      opt.textContent = `${user.name} (${user.email})`;
+      opt.dataset.name = user.name;
+      select.appendChild(opt);
+    }
+    if (current) select.value = current;
+  }
+
+  async function addUser(name, email) {
+    const res = await api("/api/users", {
+      method: "POST",
+      body: JSON.stringify({ name, email }),
+    });
+    toast(res.message || "User added");
+    await loadSavedUsers();
+    if (state.role === "ADMIN") {
+      await loadAdminUsers();
+    }
+    return res;
   }
 
   async function doLogin(role) {
     let name = ($("login-name").value || "").trim();
     let email = ($("login-email").value || "").trim();
     if (role === "ADMIN") {
-      if (!name || name === "Aisha Khan") {
-        name = "Admin";
-      }
-      if (!email || email === "aisha@example.com") {
-        email = "admin@seatwise.demo";
-      }
+      if (!name || name === "Aisha Khan") name = "Admin";
+      if (!email || email === "aisha@example.com") email = "admin@seatwise.demo";
     } else {
-      if (!name) {
-        name = "Aisha Khan";
-      }
-      if (!email) {
-        email = "aisha@example.com";
-      }
+      if (!name) name = "Aisha Khan";
+      if (!email) email = "aisha@example.com";
     }
     const data = await api("/api/login", {
       method: "POST",
@@ -204,16 +208,14 @@
   }
 
   async function loadSeats() {
-    if (!state.eventId) {
-      return;
-    }
+    if (!state.eventId) return;
     const data = await api(`/api/seats?eventId=${encodeURIComponent(state.eventId)}`);
     state.seats = data.seats || [];
     const event = data.event || {};
     const counts = data.counts || {};
     $("map-title").textContent = event.title || "Seat map";
     $("map-subtitle").textContent =
-      `AVAILABLE ${counts.AVAILABLE || 0} · pending ${counts.HELD || 0} · booked ${counts.BOOKED || 0}`;
+      `AVAILABLE ${counts.AVAILABLE || 0} · held ${counts.HELD || 0} · booked ${counts.BOOKED || 0}`;
     renderSeatMap();
     updateSelectionLine();
   }
@@ -221,13 +223,9 @@
   function renderSeatMap() {
     const bySection = new Map();
     for (const seat of state.seats) {
-      if (!bySection.has(seat.section)) {
-        bySection.set(seat.section, new Map());
-      }
+      if (!bySection.has(seat.section)) bySection.set(seat.section, new Map());
       const rows = bySection.get(seat.section);
-      if (!rows.has(seat.row)) {
-        rows.set(seat.row, []);
-      }
+      if (!rows.has(seat.row)) rows.set(seat.row, []);
       rows.get(seat.row).push(seat);
     }
     const map = $("seat-map");
@@ -250,11 +248,8 @@
           button.title = `${seat.label} · ${seat.status}`;
           if (seat.status === "AVAILABLE" || selected) {
             button.addEventListener("click", () => {
-              if (state.selected.has(seat.id)) {
-                state.selected.delete(seat.id);
-              } else {
-                state.selected.add(seat.id);
-              }
+              if (state.selected.has(seat.id)) state.selected.delete(seat.id);
+              else state.selected.add(seat.id);
               renderSeatMap();
               updateSelectionLine();
             });
@@ -281,13 +276,35 @@
     $("selection-line").textContent = `Selected ${labels.length}: ${labels.join(", ")}`;
   }
 
+  function openPaymentPanel(booking) {
+    $("payment-panel").hidden = false;
+    $("pay-booking-id").value = booking.id;
+    $("payment-booking-line").textContent =
+      `Booking ${booking.id} · ${booking.totalDisplay} · ${booking.seatCount} seat(s)`;
+    $("pay-instrument").value = "4242424242424242";
+    $("pay-method").value = "CARD";
+    updatePayLabel();
+    $("payment-panel").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  function updatePayLabel() {
+    const method = $("pay-method").value;
+    const label = $("pay-detail-label");
+    if (method === "CARD") {
+      label.firstChild.textContent = "Card number ";
+      $("pay-instrument").placeholder = "4242424242424242";
+    } else if (method === "WALLET") {
+      label.firstChild.textContent = "Wallet id ";
+      $("pay-instrument").placeholder = "wallet-account-id";
+    } else {
+      label.firstChild.textContent = "Bank account / IBAN ";
+      $("pay-instrument").placeholder = "PK00XXXX000000";
+    }
+  }
+
   async function requestBooking() {
-    if (!state.eventId) {
-      throw new Error("Select an event first");
-    }
-    if (!state.selected.size) {
-      throw new Error("Select one or more available seats");
-    }
+    if (!state.eventId) throw new Error("Select an event first");
+    if (!state.selected.size) throw new Error("Select one or more available seats");
     const data = await api("/api/request-booking", {
       method: "POST",
       body: JSON.stringify({
@@ -296,7 +313,25 @@
       }),
     });
     state.selected.clear();
-    toast(data.message || "Request sent — waiting for admin");
+    toast(data.message || "Seats held");
+    openPaymentPanel(data.booking);
+    await refreshUser();
+  }
+
+  async function submitPayment(e) {
+    e.preventDefault();
+    const bookingId = $("pay-booking-id").value.trim();
+    if (!bookingId) throw new Error("Hold seats first, then enter payment");
+    const data = await api("/api/submit-payment", {
+      method: "POST",
+      body: JSON.stringify({
+        bookingId,
+        method: $("pay-method").value,
+        instrumentRef: $("pay-instrument").value.trim(),
+      }),
+    });
+    toast(data.message || "Payment submitted — waiting for admin");
+    $("payment-panel").hidden = true;
     await refreshUser();
   }
 
@@ -305,33 +340,44 @@
     const bookings = data.bookings || [];
     const box = $("my-bookings");
     if (!bookings.length) {
-      box.innerHTML = "<p class='muted'>No requests yet.</p>";
+      box.innerHTML = "<p class='muted'>No holds yet. Select seats and click Hold.</p>";
       return;
     }
-    box.innerHTML = bookings
-      .map((b) => {
-        const label = b.statusLabel || b.status;
-        if (label === "BOOKED" || b.status === "CONFIRMED") {
-          maybeAnnounceBooked(b, quiet);
-        }
-        return `<div class="item-card">
-          <strong>${escapeHtml(b.id)}</strong>
-          <span>${escapeHtml(b.totalDisplay)} · ${b.seatCount} seat(s)</span>
-          <span class="status-pill ${escapeHtml(label)}">${escapeHtml(label)}</span>
-        </div>`;
-      })
-      .join("");
+    box.innerHTML = "";
+    for (const b of bookings) {
+      const label = b.statusLabel || b.status;
+      if (label === "BOOKED" || b.status === "CONFIRMED") {
+        maybeAnnounceBooked(b, quiet);
+      }
+      const card = document.createElement("div");
+      card.className = "item-card";
+      card.innerHTML = `<strong>${escapeHtml(b.id)}</strong>
+        <span>${escapeHtml(b.totalDisplay)} · ${b.seatCount} seat(s)</span>
+        <span class="status-pill ${escapeHtml(label)}">${escapeHtml(label)}</span>
+        <div class="item-actions"></div>`;
+      if (label === "HELD") {
+        const payBtn = document.createElement("button");
+        payBtn.type = "button";
+        payBtn.className = "btn tiny accent";
+        payBtn.textContent = "Enter payment";
+        payBtn.addEventListener("click", () => openPaymentPanel(b));
+        card.querySelector(".item-actions").appendChild(payBtn);
+      }
+      box.appendChild(card);
+    }
   }
 
   function maybeAnnounceBooked(booking, quiet) {
-    if (state.knownConfirmed.has(booking.id)) {
-      return;
-    }
+    if (state.knownConfirmed.has(booking.id)) return;
     state.knownConfirmed.add(booking.id);
-    const banner = $("booked-banner");
-    $("booked-banner-text").textContent = ` Booking ${booking.id} is confirmed. Your seat is booked.`;
-    banner.hidden = false;
-    toast(quiet ? "Seat booked — admin approved your request." : "Your seat is booked! Admin approved your request.");
+    $("booked-banner").hidden = false;
+    $("booked-banner-text").textContent =
+      ` Booking ${booking.id} is confirmed. Your seat is booked.`;
+    toast(
+      quiet
+        ? "Seat booked — admin approved your payment."
+        : "Your seat is booked! Admin approved your payment."
+    );
   }
 
   async function loadUserNotifications() {
@@ -358,33 +404,40 @@
     $("pending-count").textContent = String(pending.length);
     const box = $("pending-list");
     if (!pending.length) {
-      box.innerHTML = "<p class='muted'>No pending requests.</p>";
+      box.innerHTML = "<p class='muted'>No held seats / pending payments.</p>";
       return;
     }
     box.innerHTML = "";
     for (const b of pending) {
+      const label = b.statusLabel || "HELD";
       const card = document.createElement("div");
       card.className = "item-card";
+      const payInfo = b.paymentSubmitted
+        ? `${escapeHtml(b.paymentMethod)} · ${escapeHtml(b.paymentInstrumentMasked)}`
+        : "User has not entered payment yet";
       card.innerHTML = `<strong>${escapeHtml(b.customerName)} · ${escapeHtml(b.customerEmail)}</strong>
         <span>Booking ${escapeHtml(b.id)} · ${escapeHtml(b.totalDisplay)}</span>
-        <span>${b.seatCount} seat(s) · event ${escapeHtml(b.eventId)}</span>
-        <span class="status-pill WAITING_APPROVAL">WAITING APPROVAL</span>
+        <span>${b.seatCount} seat(s) · ${payInfo}</span>
+        <span class="status-pill ${escapeHtml(label)}">${escapeHtml(label)}</span>
         <div class="item-actions"></div>`;
       const actions = card.querySelector(".item-actions");
-      const approve = document.createElement("button");
-      approve.type = "button";
-      approve.className = "btn tiny solid";
-      approve.textContent = "Approve / book";
-      approve.addEventListener("click", () =>
-        run(async () => {
-          const res = await api("/api/admin/approve", {
-            method: "POST",
-            body: JSON.stringify({ bookingId: b.id }),
-          });
-          toast(res.message || "Approved — user notified");
-          await refreshAdmin();
-        })
-      );
+      if (b.paymentSubmitted) {
+        const approve = document.createElement("button");
+        approve.type = "button";
+        approve.className = "btn tiny solid";
+        approve.textContent = "Approve payment / book";
+        approve.addEventListener("click", () =>
+          run(async () => {
+            const res = await api("/api/admin/approve", {
+              method: "POST",
+              body: JSON.stringify({ bookingId: b.id }),
+            });
+            toast(res.message || "Payment approved — seat booked");
+            await refreshAdmin();
+          })
+        );
+        actions.appendChild(approve);
+      }
       const reject = document.createElement("button");
       reject.type = "button";
       reject.className = "btn tiny warn";
@@ -399,7 +452,7 @@
           await refreshAdmin();
         })
       );
-      actions.append(approve, reject);
+      actions.appendChild(reject);
       box.appendChild(card);
     }
   }
@@ -441,6 +494,24 @@
     }
   }
 
+  async function loadAdminUsers() {
+    const data = await api("/api/users");
+    const box = $("admin-user-list");
+    const users = data.users || [];
+    if (!users.length) {
+      box.innerHTML = "<p class='muted'>No users yet.</p>";
+      return;
+    }
+    box.innerHTML = users
+      .map(
+        (u) => `<div class="item-card">
+        <strong>${escapeHtml(u.name)}</strong>
+        <span>${escapeHtml(u.email)}</span>
+      </div>`
+      )
+      .join("");
+  }
+
   function run(action) {
     Promise.resolve()
       .then(action)
@@ -453,13 +524,20 @@
   });
 
   $("login-role").addEventListener("change", () => {
-    if ($("login-role").value === "ADMIN") {
+    const admin = $("login-role").value === "ADMIN";
+    $("saved-user-wrap").hidden = admin;
+    if (admin) {
       $("login-name").value = "Admin";
       $("login-email").value = "admin@seatwise.demo";
-    } else {
-      $("login-name").value = "Aisha Khan";
-      $("login-email").value = "aisha@example.com";
     }
+  });
+
+  $("saved-users").addEventListener("change", () => {
+    const opt = $("saved-users").selectedOptions[0];
+    if (!opt || !opt.value) return;
+    $("login-role").value = "USER";
+    $("login-email").value = opt.value;
+    $("login-name").value = opt.dataset.name || opt.value;
   });
 
   $("btn-user-login").addEventListener("click", () => {
@@ -476,6 +554,28 @@
     run(() => doLogin("ADMIN"));
   });
 
+  $("add-user-login-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    run(async () => {
+      const name = $("new-user-name").value.trim();
+      const email = $("new-user-email").value.trim();
+      await addUser(name, email);
+      $("login-role").value = "USER";
+      $("login-name").value = name;
+      $("login-email").value = email;
+      $("new-user-name").value = "";
+      $("new-user-email").value = "";
+    });
+  });
+
+  $("add-user-admin-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    run(async () => {
+      await addUser($("admin-new-user-name").value.trim(), $("admin-new-user-email").value.trim());
+      $("add-user-admin-form").reset();
+    });
+  });
+
   $("btn-logout").addEventListener("click", () => {
     run(async () => {
       try {
@@ -490,16 +590,15 @@
 
   $("btn-refresh").addEventListener("click", () => {
     run(async () => {
-      if (state.role === "USER") {
-        await refreshUser();
-      } else {
-        await refreshAdmin();
-      }
+      if (state.role === "USER") await refreshUser();
+      else await refreshAdmin();
       toast("Refreshed");
     });
   });
 
   $("btn-request").addEventListener("click", () => run(requestBooking));
+  $("payment-form").addEventListener("submit", (e) => run(() => submitPayment(e)));
+  $("pay-method").addEventListener("change", updatePayLabel);
 
   $("create-event-form").addEventListener("submit", (e) => {
     e.preventDefault();
@@ -523,7 +622,6 @@
     });
   });
 
-  // Always start on login page so demo is one click.
   clearSession();
   showLogin();
 })();
