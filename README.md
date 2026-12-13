@@ -10,8 +10,8 @@ All construction work is complete and merged into `develop`. Verified on the lat
 
 | Check | Result |
 | --- | --- |
-| Tests | 54 run, 0 failures |
-| Line coverage (JaCoCo) | 90.9% (1,384 / 1,523); gate is 60% |
+| Tests | 71 run, 0 failures (the submitted `m3-final` tag had 54; the 17 extra cover the web UI) |
+| Line coverage (JaCoCo) | 92.5% (1,783 / 1,927); gate is 60% (the `m3-final` tag had 90.9%, 1,384 / 1,523) |
 | Checkstyle / PMD / SpotBugs | 0 / 0 / 0 |
 | Inspection defects D1 to D10 | D1-D8 and D10 fixed (D6, D7, D8, D10 test-first with a red then green CI run); D9 deferred with justification |
 | Static analysis items | SA-1 and SA-2 fixed |
@@ -29,6 +29,7 @@ Known limits are listed in the M3 report: a sub-millisecond window remains in D7
 | Checkout | `com.seatwise.checkout` | One purchase flow across catalog, booking and payment |
 | Persistence | `com.seatwise.persistence` | SQLite schema and JDBC adapters |
 | Application | `com.seatwise.app` | Wiring, console UI, and the non-interactive demo |
+| Web UI | `com.seatwise.web` | Local browser front end: JSON API over the same services plus one page |
 
 ## Requirements
 
@@ -57,6 +58,14 @@ Non-interactive demo used in class and in CI:
 ```bash
 java -jar target/seatwise.jar --demo
 ```
+
+Web UI (a page in your browser, same services and database):
+
+```bash
+java -jar target/seatwise.jar --web
+```
+
+Then open http://localhost:8080 (or pass `--port 9090`). On Windows you can double-click `Run_SeatWise_Web.cmd`. The server listens on the loopback address only, so it is reachable from this computer and nothing else. Pick an event, click seats, hold them, then pay; a card or account reference containing `FAIL`, or ending in `0000`, is declined on purpose.
 
 Use another database file:
 
