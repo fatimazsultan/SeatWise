@@ -1,341 +1,116 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SeatWise</title>
-<style>
-  :root { --ink:#1b2430; --muted:#5d6b7c; --line:#d9e0e8; --bg:#f4f6f9; --card:#fff; --brand:#1f6feb;
-          --ok:#2e9d57; --held:#e0a21b; --booked:#9aa5b1; --sel:#1f6feb; --bad:#c0392b; }
-  * { box-sizing:border-box; }
-  body { margin:0; font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
-  header { background:var(--ink); color:#fff; padding:14px 24px; display:flex; align-items:baseline; gap:14px; }
-  header h1 { margin:0; font-size:20px; }
-  header span { color:#b9c4d0; font-size:13px; }
-  main { max-width:1100px; margin:20px auto; padding:0 16px; display:grid; grid-template-columns:1fr 340px; gap:18px; }
-  @media (max-width:860px) { main { grid-template-columns:1fr; } }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:18px; }
-  .card h2 { margin:0 0 10px; font-size:16px; }
-  label { display:block; font-size:13px; color:var(--muted); margin:8px 0 3px; }
-  input, select { width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:6px; font:inherit; }
-  button { font:inherit; padding:8px 14px; border:0; border-radius:6px; background:var(--brand); color:#fff; cursor:pointer; margin-top:10px; }
-  button.secondary { background:#e8edf3; color:var(--ink); }
-  button.danger { background:var(--bad); }
-  button:disabled { opacity:.5; cursor:not-allowed; }
-  .events { display:flex; flex-wrap:wrap; gap:10px; }
-  .event { border:1px solid var(--line); border-radius:8px; padding:10px 12px; cursor:pointer; background:#fff; text-align:left; color:var(--ink); margin:0; }
-  .event.active { border-color:var(--brand); box-shadow:0 0 0 2px #cfe0fb; }
-  .event small { display:block; color:var(--muted); }
-  .section { margin:12px 0 4px; font-weight:600; }
-  .section small { font-weight:400; color:var(--muted); margin-left:6px; }
-  .row { display:flex; gap:5px; margin:4px 0; align-items:center; }
-  .rowname { width:18px; color:var(--muted); font-size:12px; }
-  .seat { width:34px; height:30px; border-radius:5px; border:1px solid transparent; padding:0; margin:0; font-size:12px; color:#fff; }
-  .seat.AVAILABLE { background:var(--ok); }
-  .seat.HELD { background:var(--held); cursor:not-allowed; }
-  .seat.BOOKED { background:var(--booked); cursor:not-allowed; }
-  .seat.selected { background:var(--sel); outline:2px solid #0b3d91; }
-  .legend { display:flex; gap:14px; font-size:12px; color:var(--muted); margin-top:10px; flex-wrap:wrap; }
-  .dot { display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
-  .msg { padding:9px 12px; border-radius:6px; margin:10px 0 0; font-size:14px; display:none; }
-  .msg.ok { display:block; background:#e5f5ea; color:#1d6b3a; }
-  .msg.err { display:block; background:#fbe7e4; color:#8e271c; }
-  .booking { border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin:8px 0; font-size:14px; }
-  .pill { display:inline-block; padding:1px 8px; border-radius:10px; font-size:12px; color:#fff; background:var(--booked); }
-  .pill.HELD { background:var(--held); } .pill.CONFIRMED { background:var(--ok); }
-  .pill.CANCELLED, .pill.EXPIRED { background:var(--bad); }
-  .note { font-size:13px; border-bottom:1px solid var(--line); padding:6px 0; }
-  .note b { font-weight:600; }
-  .muted { color:var(--muted); font-size:13px; }
-  .total { font-weight:600; }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SeatWise — Event Ticketing Demo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-<header><h1>SeatWise</h1><span>Event ticketing and seat reservation (local demo)</span></header>
-<main>
-  <div>
-    <div class="card">
-      <h2>1. Choose an event</h2>
-      <div id="events" class="events"></div>
-      <div id="eventInfo" class="muted" style="margin-top:8px"></div>
+  <div class="atmosphere" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand-block">
+      <p class="eyebrow">SE423 / SE431 live demo</p>
+      <h1 class="brand">SeatWise</h1>
+      <p class="tagline">Hold seats · pay · decline · race · notifications — same Java backend</p>
     </div>
-    <div class="card">
-      <h2>2. Pick your seats</h2>
-      <div id="seatMap" class="muted">Choose an event first.</div>
-      <div class="legend">
-        <span><i class="dot" style="background:var(--ok)"></i>Available</span>
-        <span><i class="dot" style="background:var(--held)"></i>Held</span>
-        <span><i class="dot" style="background:var(--booked)"></i>Booked</span>
-        <span><i class="dot" style="background:var(--sel)"></i>Your selection</span>
-        <span id="counts"></span>
+    <div class="top-actions">
+      <button type="button" class="btn ghost" id="btn-refresh">Refresh</button>
+      <button type="button" class="btn accent" id="btn-race">Race 8 threads</button>
+      <button type="button" class="btn solid" id="btn-full-demo">Run full demo</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="panel events-panel">
+      <div class="panel-head">
+        <h2>Events</h2>
+        <span class="chip" id="event-count">0</span>
       </div>
+      <div id="event-list" class="event-list" role="listbox" aria-label="Upcoming events"></div>
+    </aside>
+
+    <section class="panel map-panel">
+      <div class="panel-head">
+        <div>
+          <h2 id="map-title">Seat map</h2>
+          <p class="muted" id="map-subtitle">Select an event to load seats</p>
+        </div>
+        <div class="legend">
+          <span><i class="swatch available"></i>Available</span>
+          <span><i class="swatch selected"></i>Selected</span>
+          <span><i class="swatch held"></i>Held</span>
+          <span><i class="swatch booked"></i>Booked</span>
+        </div>
+      </div>
+      <div class="stage-label">Stage / pitch</div>
+      <div id="seat-map" class="seat-map"></div>
+      <p class="selection-line" id="selection-line">No seats selected</p>
+    </section>
+
+    <aside class="panel action-panel">
+      <div class="panel-head">
+        <h2>Customer &amp; booking</h2>
+      </div>
+      <form id="booking-form" class="form" autocomplete="on">
+        <label>Name
+          <input id="name" name="name" value="Aisha Khan" required />
+        </label>
+        <label>Email
+          <input id="email" name="email" type="email" value="aisha@example.com" required />
+        </label>
+        <label>Phone
+          <input id="phone" name="phone" value="+923001112233" />
+        </label>
+        <label>Booking id
+          <input id="bookingId" name="bookingId" placeholder="Filled after hold" />
+        </label>
+        <label>Pay method
+          <select id="method" name="method">
+            <option value="CARD">CARD</option>
+            <option value="WALLET">WALLET</option>
+            <option value="BANK_TRANSFER">BANK_TRANSFER</option>
+          </select>
+        </label>
+        <label>Card / account
+          <input id="instrument" name="instrument" value="4242424242424242" />
+        </label>
+        <p class="hint">Tip: card ending in <code>0000</code> or containing <code>FAIL</code> is declined on purpose.</p>
+
+        <div class="stack-actions">
+          <button type="button" class="btn solid" id="btn-hold">1. Hold selected seats</button>
+          <button type="button" class="btn accent" id="btn-pay">2. Pay &amp; confirm hold</button>
+          <button type="button" class="btn warn" id="btn-decline">Decline payment (FAIL-0000)</button>
+          <button type="button" class="btn ghost" id="btn-cancel">Cancel booking</button>
+          <button type="button" class="btn ghost" id="btn-lookup">Lookup bookings by email</button>
+          <button type="button" class="btn ghost" id="btn-expire">Expire overdue holds</button>
+        </div>
+      </form>
+    </aside>
+  </main>
+
+  <section class="bottom">
+    <div class="panel log-panel">
+      <div class="panel-head">
+        <h2>Activity log</h2>
+        <button type="button" class="btn tiny" id="btn-clear-log">Clear</button>
+      </div>
+      <pre id="log" class="stream"></pre>
     </div>
-  </div>
-  <div>
-    <div class="card">
-      <h2>3. Hold the seats</h2>
-      <div id="selection" class="muted">No seats selected.</div>
-      <label for="name">Name</label><input id="name" value="Aisha Khan" autocomplete="off">
-      <label for="email">Email</label><input id="email" value="aisha@example.com" autocomplete="off">
-      <label for="phone">Phone (optional)</label><input id="phone" value="+923001112233" autocomplete="off">
-      <button id="holdBtn" disabled>Hold selected seats</button>
-      <div id="holdMsg" class="msg"></div>
+    <div class="panel notify-panel">
+      <div class="panel-head">
+        <h2>Notifications (Observer)</h2>
+        <button type="button" class="btn tiny" id="btn-refresh-notes">Refresh</button>
+      </div>
+      <div id="notifications" class="notify-list"></div>
     </div>
-    <div class="card" id="payCard" style="display:none">
-      <h2>4. Pay and confirm</h2>
-      <div id="heldInfo"></div>
-      <label for="method">Method</label>
-      <select id="method"><option>CARD</option><option>WALLET</option><option>BANK_TRANSFER</option></select>
-      <label for="reference">Card or account reference</label>
-      <input id="reference" value="4111111111111111" autocomplete="off">
-      <div class="muted">A reference containing FAIL, or ending in 0000, is declined on purpose.</div>
-      <button id="payBtn">Pay now</button>
-      <button id="cancelBtn" class="danger">Cancel hold</button>
-      <div id="payMsg" class="msg"></div>
-    </div>
-    <div class="card">
-      <h2>My bookings</h2>
-      <div class="muted">Shows bookings for the email above.</div>
-      <button id="lookupBtn" class="secondary">Refresh my bookings</button>
-      <div id="bookings"></div>
-    </div>
-    <div class="card">
-      <h2>Notifications</h2>
-      <button id="notesBtn" class="secondary">Refresh</button>
-      <div id="notes"></div>
-    </div>
-  </div>
-</main>
-<script>
-"use strict";
-const $ = (id) => document.getElementById(id);
-const state = { events: [], event: null, seats: [], selected: new Set(), booking: null, timer: null };
+  </section>
 
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
-async function api(path, options) {
-  const init = options || {};
-  if (init.body) init.headers = { "Content-Type": "application/json" };
-  const response = await fetch(path, init);
-  const data = await response.json();
-  if (!response.ok) throw new Error((data.error ? "[" + data.error + "] " : "") + (data.message || "Request failed"));
-  return data;
-}
-
-function show(id, kind, text) {
-  const box = $(id);
-  box.className = "msg " + kind;
-  box.textContent = text;
-}
-
-function clearMsg(id) { $(id).className = "msg"; $(id).textContent = ""; }
-
-async function loadEvents() {
-  state.events = await api("/api/events");
-  const box = $("events");
-  box.replaceChildren();
-  for (const event of state.events) {
-    const button = el("button", "event");
-    button.appendChild(el("b", "", event.title));
-    button.appendChild(el("small", "", event.venue + ", " + event.city));
-    button.addEventListener("click", () => chooseEvent(event.id));
-    button.dataset.id = event.id;
-    box.appendChild(button);
-  }
-  if (state.events.length) await chooseEvent(state.events[0].id);
-}
-
-async function chooseEvent(id) {
-  state.event = state.events.find((e) => e.id === id);
-  state.selected.clear();
-  for (const button of document.querySelectorAll(".event")) button.classList.toggle("active", button.dataset.id === id);
-  const prices = state.event.sections.map((s) => s.name + " Rs " + s.price).join("   ");
-  $("eventInfo").textContent = state.event.description + "  |  " + prices;
-  await refreshSeats();
-}
-
-async function refreshSeats() {
-  if (!state.event) return;
-  const data = await api("/api/events/" + encodeURIComponent(state.event.id) + "/seats");
-  state.seats = data.seats;
-  for (const label of Array.from(state.selected)) {
-    const seat = state.seats.find((s) => s.label === label);
-    if (!seat || seat.status !== "AVAILABLE") state.selected.delete(label);
-  }
-  $("counts").textContent = Object.entries(data.counts).map(([k, v]) => k.toLowerCase() + " " + v).join("  ");
-  renderSeats();
-}
-
-function renderSeats() {
-  const map = $("seatMap");
-  map.replaceChildren();
-  const sections = new Map();
-  for (const seat of state.seats) {
-    if (!sections.has(seat.section)) sections.set(seat.section, new Map());
-    const rows = sections.get(seat.section);
-    if (!rows.has(seat.row)) rows.set(seat.row, []);
-    rows.get(seat.row).push(seat);
-  }
-  for (const [name, rows] of sections) {
-    const price = state.seats.find((s) => s.section === name).price;
-    const title = el("div", "section", name);
-    title.appendChild(el("small", "", "Rs " + price + " each"));
-    map.appendChild(title);
-    for (const [row, seats] of rows) {
-      const line = el("div", "row");
-      line.appendChild(el("span", "rowname", row));
-      for (const seat of seats) line.appendChild(seatButton(seat));
-      map.appendChild(line);
-    }
-  }
-  renderSelection();
-}
-
-function seatButton(seat) {
-  const button = el("button", "seat " + seat.status, String(seat.number));
-  button.title = seat.label + " - " + seat.status.toLowerCase();
-  if (state.selected.has(seat.label)) button.classList.add("selected");
-  if (seat.status === "AVAILABLE") {
-    button.addEventListener("click", () => {
-      if (state.selected.has(seat.label)) state.selected.delete(seat.label); else state.selected.add(seat.label);
-      renderSeats();
-    });
-  } else {
-    button.disabled = true;
-  }
-  return button;
-}
-
-function renderSelection() {
-  const labels = Array.from(state.selected);
-  const total = labels.reduce((sum, label) => sum + Number(state.seats.find((s) => s.label === label).price), 0);
-  $("selection").textContent = labels.length
-    ? labels.join(", ") + "  -  Rs " + total.toFixed(2)
-    : "No seats selected.";
-  $("holdBtn").disabled = labels.length === 0;
-}
-
-async function holdSeats() {
-  clearMsg("holdMsg");
-  try {
-    const booking = await api("/api/holds", { method: "POST", body: JSON.stringify({
-      eventId: state.event.id, name: $("name").value, email: $("email").value, phone: $("phone").value,
-      seats: Array.from(state.selected) }) });
-    state.selected.clear();
-    showBooking(booking);
-    show("holdMsg", "ok", "Seats held: " + booking.seats.join(", "));
-  } catch (e) {
-    show("holdMsg", "err", e.message);
-  }
-  await refreshSeats();
-  await loadBookings();
-}
-
-function showBooking(booking) {
-  state.booking = booking;
-  const active = booking.status === "HELD";
-  $("payCard").style.display = "block";
-  const info = $("heldInfo");
-  info.replaceChildren();
-  const head = el("div", "total", booking.id + "  ");
-  head.appendChild(el("span", "pill " + booking.status, booking.status));
-  info.appendChild(head);
-  info.appendChild(el("div", "", "Seats: " + booking.seats.join(", ")));
-  info.appendChild(el("div", "", "Total: Rs " + booking.total));
-  const timer = el("div", "muted");
-  info.appendChild(timer);
-  $("payBtn").disabled = !active;
-  $("cancelBtn").disabled = !active;
-  clearInterval(state.timer);
-  if (active && booking.expiresAt) {
-    const tick = () => {
-      const left = Math.max(0, Math.round((new Date(booking.expiresAt) - Date.now()) / 1000));
-      timer.textContent = "Hold expires in " + Math.floor(left / 60) + "m " + (left % 60) + "s";
-    };
-    tick();
-    state.timer = setInterval(tick, 1000);
-  }
-}
-
-async function payNow() {
-  clearMsg("payMsg");
-  try {
-    const booking = await api("/api/bookings/" + encodeURIComponent(state.booking.id) + "/pay", { method: "POST",
-      body: JSON.stringify({ method: $("method").value, reference: $("reference").value }) });
-    showBooking(booking);
-    show("payMsg", "ok", "Payment accepted. Booking confirmed.");
-  } catch (e) {
-    show("payMsg", "err", e.message + " The hold was released if the payment was declined.");
-    await refreshBooking();
-  }
-  await refreshSeats();
-  await loadBookings();
-  await loadNotes();
-}
-
-async function cancelNow() {
-  clearMsg("payMsg");
-  try {
-    showBooking(await api("/api/bookings/" + encodeURIComponent(state.booking.id) + "/cancel", { method: "POST", body: "{}" }));
-    show("payMsg", "ok", "Booking cancelled. The seats are available again.");
-  } catch (e) {
-    show("payMsg", "err", e.message);
-  }
-  await refreshSeats();
-  await loadBookings();
-  await loadNotes();
-}
-
-async function refreshBooking() {
-  const list = await api("/api/bookings?email=" + encodeURIComponent(state.booking.email));
-  const fresh = list.find((b) => b.id === state.booking.id);
-  if (fresh) showBooking(fresh);
-}
-
-async function loadBookings() {
-  const box = $("bookings");
-  box.replaceChildren();
-  try {
-    const list = await api("/api/bookings?email=" + encodeURIComponent($("email").value));
-    if (!list.length) box.appendChild(el("div", "muted", "No bookings yet."));
-    for (const b of list) {
-      const item = el("div", "booking");
-      const head = el("div", "", b.id + "  ");
-      head.appendChild(el("span", "pill " + b.status, b.status));
-      item.appendChild(head);
-      item.appendChild(el("div", "muted", b.seats.join(", ") + "  -  Rs " + b.total));
-      box.appendChild(item);
-    }
-  } catch (e) {
-    box.appendChild(el("div", "muted", e.message));
-  }
-}
-
-async function loadNotes() {
-  const box = $("notes");
-  box.replaceChildren();
-  const list = await api("/api/notifications");
-  if (!list.length) box.appendChild(el("div", "muted", "No notifications yet."));
-  for (const n of list.slice(-12).reverse()) {
-    const row = el("div", "note");
-    row.appendChild(el("b", "", "[" + n.channel + "] " + n.subject));
-    row.appendChild(el("div", "muted", n.recipient));
-    box.appendChild(row);
-  }
-}
-
-$("holdBtn").addEventListener("click", holdSeats);
-$("payBtn").addEventListener("click", payNow);
-$("cancelBtn").addEventListener("click", cancelNow);
-$("lookupBtn").addEventListener("click", loadBookings);
-$("notesBtn").addEventListener("click", loadNotes);
-setInterval(() => { refreshSeats().catch(() => {}); }, 5000);
-loadEvents().then(loadBookings).then(loadNotes).catch((e) => { $("seatMap").textContent = e.message; });
-</script>
+  <div id="toast" class="toast" hidden></div>
+  <script src="/app.js"></script>
 </body>
 </html>
