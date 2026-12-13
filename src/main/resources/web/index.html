@@ -3,112 +3,131 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>SeatWise — Event Ticketing Demo</title>
+  <title>SeatWise — Login</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
-<body>
+<body class="on-login">
   <div class="atmosphere" aria-hidden="true"></div>
 
-  <header class="topbar">
-    <div class="brand-block">
-      <p class="eyebrow">SE423 / SE431 live demo</p>
+  <!-- PAGE 1: LOGIN -->
+  <section id="login-view" class="login-view">
+    <div class="login-card">
+      <p class="eyebrow">SE423 / SE431 demo</p>
       <h1 class="brand">SeatWise</h1>
-      <p class="tagline">Hold seats · pay · decline · race · notifications — same Java backend</p>
-    </div>
-    <div class="top-actions">
-      <button type="button" class="btn ghost" id="btn-refresh">Refresh</button>
-      <button type="button" class="btn accent" id="btn-race">Race 8 threads</button>
-      <button type="button" class="btn solid" id="btn-full-demo">Run full demo</button>
-    </div>
-  </header>
+      <p class="tagline">Sign in to open your panel on this same page.</p>
 
-  <main class="layout">
-    <aside class="panel events-panel">
-      <div class="panel-head">
-        <h2>Events</h2>
-        <span class="chip" id="event-count">0</span>
-      </div>
-      <div id="event-list" class="event-list" role="listbox" aria-label="Upcoming events"></div>
-    </aside>
-
-    <section class="panel map-panel">
-      <div class="panel-head">
-        <div>
-          <h2 id="map-title">Seat map</h2>
-          <p class="muted" id="map-subtitle">Select an event to load seats</p>
-        </div>
-        <div class="legend">
-          <span><i class="swatch available"></i>Available</span>
-          <span><i class="swatch selected"></i>Selected</span>
-          <span><i class="swatch held"></i>Held</span>
-          <span><i class="swatch booked"></i>Booked</span>
-        </div>
-      </div>
-      <div class="stage-label">Stage / pitch</div>
-      <div id="seat-map" class="seat-map"></div>
-      <p class="selection-line" id="selection-line">No seats selected</p>
-    </section>
-
-    <aside class="panel action-panel">
-      <div class="panel-head">
-        <h2>Customer &amp; booking</h2>
-      </div>
-      <form id="booking-form" class="form" autocomplete="on">
-        <label>Name
-          <input id="name" name="name" value="Aisha Khan" required />
-        </label>
-        <label>Email
-          <input id="email" name="email" type="email" value="aisha@example.com" required />
-        </label>
-        <label>Phone
-          <input id="phone" name="phone" value="+923001112233" />
-        </label>
-        <label>Booking id
-          <input id="bookingId" name="bookingId" placeholder="Filled after hold" />
-        </label>
-        <label>Pay method
-          <select id="method" name="method">
-            <option value="CARD">CARD</option>
-            <option value="WALLET">WALLET</option>
-            <option value="BANK_TRANSFER">BANK_TRANSFER</option>
+      <form id="login-form" class="form">
+        <label>I am a
+          <select id="login-role">
+            <option value="USER">User</option>
+            <option value="ADMIN">Admin</option>
           </select>
         </label>
-        <label>Card / account
-          <input id="instrument" name="instrument" value="4242424242424242" />
+        <label>Name
+          <input id="login-name" autocomplete="name" value="Aisha Khan" />
         </label>
-        <p class="hint">Tip: card ending in <code>0000</code> or containing <code>FAIL</code> is declined on purpose.</p>
-
-        <div class="stack-actions">
-          <button type="button" class="btn solid" id="btn-hold">1. Hold selected seats</button>
-          <button type="button" class="btn accent" id="btn-pay">2. Pay &amp; confirm hold</button>
-          <button type="button" class="btn warn" id="btn-decline">Decline payment (FAIL-0000)</button>
-          <button type="button" class="btn ghost" id="btn-cancel">Cancel booking</button>
-          <button type="button" class="btn ghost" id="btn-lookup">Lookup bookings by email</button>
-          <button type="button" class="btn ghost" id="btn-expire">Expire overdue holds</button>
-        </div>
+        <label>Email
+          <input id="login-email" type="email" autocomplete="username" value="aisha@example.com" />
+        </label>
+        <button type="submit" class="btn solid wide" id="btn-login">Login</button>
       </form>
-    </aside>
-  </main>
 
-  <section class="bottom">
-    <div class="panel log-panel">
-      <div class="panel-head">
-        <h2>Activity log</h2>
-        <button type="button" class="btn tiny" id="btn-clear-log">Clear</button>
+      <div class="quick-login">
+        <button type="button" class="btn ghost wide" id="btn-user-login">Quick: User panel</button>
+        <button type="button" class="btn ghost wide" id="btn-admin-login">Quick: Admin panel</button>
       </div>
-      <pre id="log" class="stream"></pre>
-    </div>
-    <div class="panel notify-panel">
-      <div class="panel-head">
-        <h2>Notifications (Observer)</h2>
-        <button type="button" class="btn tiny" id="btn-refresh-notes">Refresh</button>
-      </div>
-      <div id="notifications" class="notify-list"></div>
+
+      <p class="hint login-hint">
+        After login you stay on this site — User selects seats, Admin approves.
+      </p>
     </div>
   </section>
+
+  <!-- PAGE 2: APP (same screen, shown after login) -->
+  <div id="app-view" class="app-view" hidden>
+    <header class="topbar">
+      <div class="brand-block">
+        <p class="eyebrow" id="role-eyebrow">User panel</p>
+        <h1 class="brand">SeatWise</h1>
+        <p class="tagline" id="session-line">Signed in</p>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="btn ghost" id="btn-refresh">Refresh</button>
+        <button type="button" class="btn ghost" id="btn-logout">Logout</button>
+      </div>
+    </header>
+
+    <div id="booked-banner" class="booked-banner" hidden>
+      <strong>Seat booked!</strong>
+      <span id="booked-banner-text"></span>
+    </div>
+
+    <main id="user-panel" class="layout" hidden>
+      <aside class="panel">
+        <div class="panel-head">
+          <h2>Events</h2>
+          <span class="chip" id="user-event-count">0</span>
+        </div>
+        <div id="user-event-list" class="event-list"></div>
+      </aside>
+
+      <section class="panel map-panel">
+        <div class="panel-head">
+          <div>
+            <h2 id="map-title">Seat map</h2>
+            <p class="muted" id="map-subtitle">Select seats, then request booking</p>
+          </div>
+          <div class="legend">
+            <span><i class="swatch available"></i>Available</span>
+            <span><i class="swatch selected"></i>Selected</span>
+            <span><i class="swatch held"></i>Pending</span>
+            <span><i class="swatch booked"></i>Booked</span>
+          </div>
+        </div>
+        <div class="stage-label">Stage</div>
+        <div id="seat-map" class="seat-map"></div>
+        <p class="selection-line" id="selection-line">No seats selected</p>
+        <div class="stack-actions inline">
+          <button type="button" class="btn solid" id="btn-request">Request selected seats</button>
+        </div>
+      </section>
+
+      <aside class="panel">
+        <div class="panel-head"><h2>My requests</h2></div>
+        <div id="my-bookings" class="list-block"></div>
+        <div class="panel-head" style="margin-top:1rem"><h2>My notifications</h2></div>
+        <div id="user-notifications" class="notify-list"></div>
+      </aside>
+    </main>
+
+    <main id="admin-panel" class="admin-layout" hidden>
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Pending seat requests</h2>
+          <span class="chip" id="pending-count">0</span>
+        </div>
+        <p class="muted">Approve to book the seat and notify the user. Reject releases the seats.</p>
+        <div id="pending-list" class="list-block"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>Manage events</h2></div>
+        <form id="create-event-form" class="form compact">
+          <label>Title <input id="ev-title" required placeholder="New concert / match" /></label>
+          <label>Category <input id="ev-category" value="Music" /></label>
+          <label>Venue <input id="ev-venue" value="Alhamra Hall" /></label>
+          <label>City <input id="ev-city" value="Lahore" /></label>
+          <label>Description <input id="ev-desc" placeholder="Short description" /></label>
+          <button type="submit" class="btn solid">Add event</button>
+        </form>
+        <div class="panel-head" style="margin-top:1.2rem"><h2>All events</h2></div>
+        <div id="admin-event-list" class="list-block"></div>
+      </section>
+    </main>
+  </div>
 
   <div id="toast" class="toast" hidden></div>
   <script src="/app.js"></script>

@@ -56,7 +56,7 @@ java -jar target/seatwise.jar
 
 On Windows you can double-click `Run_SeatWise_Web.cmd` instead. The server listens on the loopback address only, so it is reachable from this computer and nothing else.
 
-In the browser you can: pick an event, click seats, hold, pay/confirm, decline (`FAIL-0000`), cancel, lookup by email, race 8 threads, run the full scripted demo, and watch Observer notifications.
+The page has a User and an Admin login (choose the role and type any email; this is a demo login, not real authentication). A user picks an event, clicks seats and sends a request, which places a hold. An admin then approves it (payment and confirmation) or rejects it (seats released), can add or remove events, and the user sees the result and the Observer notifications. The race, decline and expiry scenarios are shown by `--demo` and the tests.
 
 Swing desktop UI:
 
