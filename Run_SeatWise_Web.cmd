@@ -18,8 +18,7 @@ if not exist "target\seatwise.jar" (
     )
 )
 
-echo Starting SeatWise web UI on http://localhost:8080 ^(press Enter in this window to stop^)
-start "" cmd /c "timeout /t 3 /nobreak >nul & start http://localhost:8080"
+echo Starting SeatWise web UI on http://localhost:8080 ^(your browser opens by itself; press Ctrl+C here to stop^)
 "%JAVA_HOME%\bin\java.exe" -jar "target\seatwise.jar" --web --port 8080
 echo.
 pause
